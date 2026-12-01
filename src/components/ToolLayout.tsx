@@ -27,7 +27,7 @@ export function ToolLayout({
   title: string
   description: string
   engine: string
-  cost: number
+  cost: number | null
   busy: boolean
   error: ComposerError | null
   onSubmit: () => void

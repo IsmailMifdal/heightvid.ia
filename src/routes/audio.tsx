@@ -3,7 +3,7 @@ import { AudioLines, Mic, Music } from 'lucide-react'
 import { useState } from 'react'
 import type { ComposerError } from '~/components/Composer'
 import { Field, ToolLayout, inputClass } from '~/components/ToolLayout'
-import { MUSIC, SFX, TTS, quote, type GenerationInput } from '~/lib/catalog'
+import { MUSIC, SFX, TTS, TTS_CHARS_PER_CREDIT, quote, type GenerationInput } from '~/lib/catalog'
 import { useJobs } from '~/lib/jobs'
 
 type Tab = 'tts' | 'music' | 'sfx'
@@ -96,7 +96,7 @@ function AudioPage() {
               ))}
             </select>
           </Field>
-          <p className="text-xs text-muted">1 crédit par tranche de 200 caractères (2 minimum).</p>
+          <p className="text-xs text-muted">1 crédit par tranche de {TTS_CHARS_PER_CREDIT} caractères (2 minimum).</p>
         </>
       )}
 
@@ -111,7 +111,7 @@ function AudioPage() {
           <Field label="Description" hint="en anglais de préférence">
             <textarea value={sfxPrompt} onChange={(e) => setSfxPrompt(e.target.value)} rows={3} maxLength={500} className={inputClass} placeholder="Heavy rain on a tin roof with distant thunder" />
           </Field>
-          <Field label="Durée" hint={`${duration} s`}>
+          <Field label="Durée" hint={`${duration} s · 1 crédit par ${SFX.secondsPerCredit} s (${SFX.minCost} minimum)`}>
             <input type="range" min={SFX.minSeconds} max={SFX.maxSeconds} value={duration} onChange={(e) => setDuration(Number(e.target.value))} className="w-full accent-[var(--color-accent)]" aria-label="Durée en secondes" />
           </Field>
         </>

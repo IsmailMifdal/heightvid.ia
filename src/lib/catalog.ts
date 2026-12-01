@@ -29,8 +29,8 @@ export interface ImageModel {
 }
 
 export const IMAGE_MODELS: ImageModel[] = [
-  { id: 'nano-banana-2', name: 'Nano Banana 2', tagline: 'Google · polyvalent, texte lisible', endpoint: 'fal-ai/nano-banana-2', editEndpoint: 'fal-ai/nano-banana-2/edit', costPerImage: 4, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'], isNew: true },
-  { id: 'nano-banana-pro', name: 'Nano Banana Pro', tagline: 'Google · qualité maximale', endpoint: 'fal-ai/nano-banana-pro', editEndpoint: 'fal-ai/nano-banana-pro/edit', costPerImage: 8, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'] },
+  { id: 'nano-banana-2', name: 'Nano Banana 2', tagline: 'Google · polyvalent, texte lisible', endpoint: 'fal-ai/nano-banana-2', editEndpoint: 'fal-ai/nano-banana-2/edit', costPerImage: 7, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'], isNew: true },
+  { id: 'nano-banana-pro', name: 'Nano Banana Pro', tagline: 'Google · qualité maximale', endpoint: 'fal-ai/nano-banana-pro', editEndpoint: 'fal-ai/nano-banana-pro/edit', costPerImage: 13, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'] },
   { id: 'flux-2-pro', name: 'FLUX.2 [pro]', tagline: 'Black Forest Labs · photoréalisme', endpoint: 'fal-ai/flux-2-pro', editEndpoint: 'fal-ai/flux-2-pro/edit', costPerImage: 4, family: 'flux', maxImages: 1, resolutions: ['1K'] },
   { id: 'flux-schnell', name: 'FLUX.1 [schnell]', tagline: 'Brouillons rapides et économiques', endpoint: 'fal-ai/flux/schnell', editEndpoint: null, costPerImage: 1, family: 'flux', maxImages: 4, resolutions: ['1K'] },
 ]
@@ -44,14 +44,15 @@ export const IMAGE_SIZE_BY_RATIO: Record<Ratio, string> = {
 }
 
 /** Default editing model (edit page and character page). */
-export const IMAGE_EDIT = { endpoint: 'fal-ai/nano-banana-2/edit', name: 'Nano Banana 2 Edit', costPerImage: 4 }
+export const IMAGE_EDIT = { endpoint: 'fal-ai/nano-banana-2/edit', name: 'Nano Banana 2 Edit', costPerImage: 7 }
 
 /* ---------------- Image tools ---------------- */
 
 export const IMAGE_TOOLS = {
   inpaint: { endpoint: 'fal-ai/flux-pro/v1/fill', name: 'FLUX.1 Fill [pro]', cost: 5 },
-  upscale: { endpoint: 'fal-ai/clarity-upscaler', name: 'Clarity Upscaler', cost: { 2: 5, 4: 8 } as Record<2 | 4, number> },
-  relight: { endpoint: 'fal-ai/iclight-v2', name: 'IC-Light v2', cost: 5 },
+  /** Billed on output megapixels (fal charges per output MP). */
+  upscale: { endpoint: 'fal-ai/clarity-upscaler', name: 'Clarity Upscaler', creditsPerMegapixel: 2.6, minCost: 2 },
+  relight: { endpoint: 'fal-ai/iclight-v2', name: 'IC-Light v2', cost: 9 },
   removeBg: { endpoint: 'fal-ai/birefnet/v2', name: 'BiRefNet v2', cost: 1 },
 } as const
 
@@ -128,7 +129,10 @@ export const CAMERA_PRESETS: { label: string; prompt: string }[] = [
 export const REFRAME = {
   endpoint: 'fal-ai/ltx-2.3/reframe',
   name: 'LTX 2.3 Reframe',
-  cost: 30,
+  /** fal bills per second of the input video, by output resolution. */
+  creditsPerSecond: { '720p': 9, '1080p': 18 } as Record<'720p' | '1080p', number>,
+  resolutions: ['720p', '1080p'] as const,
+  maxSeconds: 30,
   ratios: ['9:16', '16:9', '1:1', '4:5', '5:4'] as const,
 }
 
@@ -140,10 +144,24 @@ export const TTS = {
   voices: ['Rachel', 'Aria', 'Sarah', 'Laura', 'Charlotte', 'Roger', 'George', 'Charlie', 'Brian', 'Daniel'],
   maxChars: 2000,
 }
-export const ttsCost = (text: string) => Math.max(2, Math.ceil(text.trim().length / 200))
+/** 1 credit per 100 characters, 2 minimum. */
+export const TTS_CHARS_PER_CREDIT = 100
+export const ttsCost = (text: string) => Math.max(2, Math.ceil(text.trim().length / TTS_CHARS_PER_CREDIT))
 
-export const MUSIC = { endpoint: 'fal-ai/lyria2', name: 'Lyria 2 (Google)', cost: 6 }
-export const SFX = { endpoint: 'fal-ai/elevenlabs/sound-effects/v2', name: 'ElevenLabs SFX v2', cost: 2, minSeconds: 1, maxSeconds: 22 }
+export const MUSIC = { endpoint: 'fal-ai/lyria2', name: 'Lyria 2 (Google)', cost: 9 }
+export const SFX = { endpoint: 'fal-ai/elevenlabs/sound-effects/v2', name: 'ElevenLabs SFX v2', secondsPerCredit: 5, minCost: 2, minSeconds: 1, maxSeconds: 22 }
+export const sfxCost = (seconds: number) => Math.max(SFX.minCost, Math.ceil(seconds / SFX.secondsPerCredit))
+
+/** Credits for upscaling a width×height image by `factor` (output megapixels × rate). */
+export function upscaleCost(width: number, height: number, factor: 2 | 4): number {
+  const outputMegapixels = (width * factor * height * factor) / 1_000_000
+  return Math.max(IMAGE_TOOLS.upscale.minCost, Math.ceil(outputMegapixels * IMAGE_TOOLS.upscale.creditsPerMegapixel))
+}
+
+/** Credits for reframing a video of `seconds` (billed per started second). */
+export function reframeCost(seconds: number, resolution: (typeof REFRAME.resolutions)[number]): number {
+  return Math.max(1, Math.ceil(seconds)) * REFRAME.creditsPerSecond[resolution]
+}
 
 /* ---------------- Requests and pricing ---------------- */
 
@@ -152,11 +170,13 @@ export type GenerationInput =
   | { tool: 'image'; prompt: string; modelId: string; ratio: Ratio; resolution: ImageResolution; count: number; references: string[] }
   | { tool: 'edit'; prompt: string; ratio: Ratio; count: number; references: string[] }
   | { tool: 'inpaint'; prompt: string; image: string; mask: string }
-  | { tool: 'upscale'; image: string; factor: 2 | 4; prompt: string }
+  /** width/height: measured on the server from the file, never trusted from the client. */
+  | { tool: 'upscale'; image: string; factor: 2 | 4; prompt: string; width: number; height: number }
   | { tool: 'relight'; image: string; prompt: string }
   | { tool: 'remove-bg'; image: string }
   | { tool: 'video'; prompt: string; modelId: string; ratio: Ratio; duration: number; resolution: string; camera: string; image: string | null }
-  | { tool: 'reframe'; video: string; ratio: (typeof REFRAME.ratios)[number] }
+  /** duration (seconds): measured on the server from the file, never trusted from the client. */
+  | { tool: 'reframe'; video: string; ratio: (typeof REFRAME.ratios)[number]; resolution: (typeof REFRAME.resolutions)[number]; duration: number }
   | { tool: 'tts'; text: string; voice: string }
   | { tool: 'music'; prompt: string }
   | { tool: 'sfx'; prompt: string; duration: number }
@@ -188,7 +208,7 @@ export function quote(input: GenerationInput): number {
     case 'inpaint':
       return IMAGE_TOOLS.inpaint.cost
     case 'upscale':
-      return IMAGE_TOOLS.upscale.cost[input.factor]
+      return upscaleCost(input.width, input.height, input.factor)
     case 'relight':
       return IMAGE_TOOLS.relight.cost
     case 'remove-bg':
@@ -199,13 +219,13 @@ export function quote(input: GenerationInput): number {
       return Math.ceil(model.costPerSecond * input.duration * mult)
     }
     case 'reframe':
-      return REFRAME.cost
+      return reframeCost(input.duration, input.resolution)
     case 'tts':
       return ttsCost(input.text)
     case 'music':
       return MUSIC.cost
     case 'sfx':
-      return SFX.cost
+      return sfxCost(input.duration)
   }
 }
 
@@ -220,8 +240,8 @@ export const CREDIT_PACKS = [
 ] as const
 
 export const PLANS = [
-  { id: 'creator', name: 'Créateur', monthlyCents: 1900, credits: 1000, features: ['Tous les modèles image, vidéo et audio', 'Outils : upscale, relight, inpaint, détourage', '1 000 crédits par mois', 'Accès MCP'] },
-  { id: 'studio', name: 'Studio', monthlyCents: 5900, credits: 3500, features: ['Tout Créateur', '3 500 crédits par mois', 'Générations prioritaires', 'Support par e-mail'] },
+  { id: 'creator', name: 'Créateur', monthlyCents: 1900, credits: 1000, features: ['Tous les modèles image, vidéo et audio', 'Outils : upscale, relight, inpaint, détourage', 'Crédits renouvelés chaque mois'] },
+  { id: 'studio', name: 'Studio', monthlyCents: 5900, credits: 3500, features: ['Tout Créateur', 'Plus de crédits par euro', 'Support par e-mail'] },
 ] as const
 
 export type PlanId = (typeof PLANS)[number]['id']

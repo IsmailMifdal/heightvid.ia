@@ -146,7 +146,8 @@ export function Stepper({ label, value, min, max, onChange }: { label: string; v
 
 /* ---------- Generate button with live cost ---------- */
 
-export function GenerateButton({ cost, busy, label = 'Générer' }: { cost: number; busy?: boolean; label?: string }) {
+/** `cost` null = not known yet (e.g. waiting for a file's metadata). */
+export function GenerateButton({ cost, busy, label = 'Générer' }: { cost: number | null; busy?: boolean; label?: string }) {
   return (
     <button
       type="submit"
@@ -157,7 +158,7 @@ export function GenerateButton({ cost, busy, label = 'Générer' }: { cost: numb
       {label}
       <span className="flex items-center gap-0.5 rounded-md bg-ink-950/15 px-1.5 py-0.5 text-sm tabular-nums">
         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-        {cost}
+        {cost ?? '…'}
         <span className="sr-only"> crédits</span>
       </span>
     </button>

@@ -119,7 +119,7 @@ export async function buildFalRequest(input: GenerationInput, uploadToFal: (valu
       const image_url = await uploadToFal(input.image)
       const payload: Record<string, unknown> = { image_url, upscale_factor: input.factor }
       if (input.prompt) payload.prompt = input.prompt
-      return { endpoint: IMAGE_TOOLS.upscale.endpoint, modelName: IMAGE_TOOLS.upscale.name, payload, count: 1, ratio: null, tags: [`×${input.factor}`], prompt: input.prompt || 'Upscale' }
+      return { endpoint: IMAGE_TOOLS.upscale.endpoint, modelName: IMAGE_TOOLS.upscale.name, payload, count: 1, ratio: null, tags: [`×${input.factor}`, `${input.width * input.factor}×${input.height * input.factor}`], prompt: input.prompt || 'Upscale' }
     }
     case 'relight': {
       const image_url = await uploadToFal(input.image)
@@ -154,7 +154,7 @@ export async function buildFalRequest(input: GenerationInput, uploadToFal: (valu
     }
     case 'reframe': {
       const video_url = await uploadToFal(input.video)
-      return { endpoint: REFRAME.endpoint, modelName: REFRAME.name, payload: { video_url, aspect_ratio: input.ratio, resolution: '1080p' }, count: 1, ratio: input.ratio, tags: ['Recadrage'], prompt: `Recadrage en ${input.ratio}` }
+      return { endpoint: REFRAME.endpoint, modelName: REFRAME.name, payload: { video_url, aspect_ratio: input.ratio, resolution: input.resolution }, count: 1, ratio: input.ratio, tags: [`${Math.ceil(input.duration)} s`, input.resolution], prompt: `Recadrage en ${input.ratio}` }
     }
     case 'tts':
       return { endpoint: TTS.endpoint, modelName: TTS.name, payload: { text: input.text, voice: input.voice }, count: 1, ratio: null, tags: [input.voice], prompt: input.text }

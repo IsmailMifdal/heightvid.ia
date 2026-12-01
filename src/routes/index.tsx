@@ -169,7 +169,7 @@ function Home() {
             {'\n'}
             <span className="text-violet">edit_timeline</span> <span className="text-muted">// montage 9:16</span>
             {'\n\n'}
-            <span className="text-accent">✓ teaser_cafe.mp4</span> <span className="text-muted">· 214 crédits</span>
+            <span className="text-accent">✓ teaser_cafe.mp4</span>
           </code>
         </pre>
       </section>

@@ -8,7 +8,7 @@ import { db } from './db'
 import { FalError, falConfigured } from './fal'
 import { InsufficientCreditsError, deleteJob as removeJob, listJobs as list, startJob, type JobDTO } from './jobs'
 import { StripeError, stripeConfigured } from './stripe'
-import { ValidationError, validateGeneration } from './validate'
+import { ValidationError, prepareGeneration } from './validate'
 
 /** Expected failures come back as values so the UI can show them; anything else is a 500. */
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string; code?: 'auth' | 'credits' }
@@ -117,7 +117,7 @@ export const generate = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<Result<JobDTO>> => {
     try {
       const user = await requireUser()
-      const input = validateGeneration(data)
+      const input = await prepareGeneration(data)
       return { ok: true, data: await startJob(user.id, input) }
     } catch (err) {
       return fail(err)

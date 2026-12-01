@@ -48,7 +48,7 @@ export function Composer({
   placeholder: string
   leading?: ReactNode
   settings: ReactNode
-  cost: number
+  cost: number | null
   busy?: boolean
   error: ComposerError | null
   onSubmit: () => void

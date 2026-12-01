@@ -11,7 +11,10 @@ import {
   type Ratio,
 } from '~/lib/catalog'
 
-export class ValidationError extends Error {}
+import { ValidationError } from './validate-error'
+import { measureImage, measureVideoSeconds } from './media'
+
+export { ValidationError }
 
 const MAX_DATA_URI = 6_000_000 // ~4.4 MB file once base64-decoded
 
@@ -74,6 +77,9 @@ export function validateGeneration(raw: unknown): GenerationInput {
         image: media(r.image, 'image', ['image']),
         factor: oneOf(Number(r.factor), [2, 4] as const, 'facteur'),
         prompt: typeof r.prompt === 'string' ? r.prompt.trim().slice(0, 500) : '',
+        // Filled in by prepareGeneration from the file itself.
+        width: 0,
+        height: 0,
       }
     case 'relight':
       return { tool: 'relight', image: media(r.image, 'image', ['image']), prompt: str(r.prompt, 'éclairage', { min: 1, max: 500 }) }
@@ -94,7 +100,13 @@ export function validateGeneration(raw: unknown): GenerationInput {
       }
     }
     case 'reframe':
-      return { tool: 'reframe', video: media(r.video, 'vidéo', ['video']), ratio: oneOf(r.ratio, REFRAME.ratios, 'format') }
+      return {
+        tool: 'reframe',
+        video: media(r.video, 'vidéo', ['video']),
+        ratio: oneOf(r.ratio, REFRAME.ratios, 'format'),
+        resolution: oneOf(r.resolution, REFRAME.resolutions, 'résolution'),
+        duration: 0, // filled in by prepareGeneration from the file itself
+      }
     case 'tts':
       return { tool: 'tts', text: str(r.text, 'texte', { min: 1, max: TTS.maxChars }), voice: oneOf(r.voice, TTS.voices, 'voix') }
     case 'music':
@@ -104,4 +116,22 @@ export function validateGeneration(raw: unknown): GenerationInput {
     default:
       throw new ValidationError('Outil inconnu.')
   }
+}
+
+/**
+ * Validation plus the server-side measurements pricing depends on. Client-sent sizes and
+ * durations are ignored: they are always re-read from the uploaded file.
+ */
+export async function prepareGeneration(raw: unknown): Promise<GenerationInput> {
+  const input = validateGeneration(raw)
+  if (input.tool === 'upscale') {
+    const { width, height } = await measureImage(input.image)
+    return { ...input, width, height }
+  }
+  if (input.tool === 'reframe') {
+    const duration = await measureVideoSeconds(input.video)
+    if (duration > REFRAME.maxSeconds) throw new ValidationError(`Vidéo trop longue : ${REFRAME.maxSeconds} s maximum (la vôtre dure ${Math.ceil(duration)} s).`)
+    return { ...input, duration }
+  }
+  return input
 }
