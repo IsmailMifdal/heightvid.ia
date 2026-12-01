@@ -11,7 +11,6 @@ export type JobKind = 'image' | 'video' | 'audio'
 // Endpoint ids and input fields checked against the typed endpoint map of @fal-ai/client 1.11 (Nov 2026).
 
 export type ImageResolution = '1K' | '2K' | '4K'
-export const RESOLUTION_MULTIPLIER: Record<ImageResolution, number> = { '1K': 1, '2K': 1.5, '4K': 2.5 }
 
 export interface ImageModel {
   id: string
@@ -25,14 +24,16 @@ export interface ImageModel {
   family: 'gemini' | 'flux'
   maxImages: number
   resolutions: ImageResolution[]
+  /** Price multiplier per resolution, matching fal's own surcharge for that model. */
+  resolutionMultipliers: Partial<Record<ImageResolution, number>>
   isNew?: boolean
 }
 
 export const IMAGE_MODELS: ImageModel[] = [
-  { id: 'nano-banana-2', name: 'Nano Banana 2', tagline: 'Google · polyvalent, texte lisible', endpoint: 'fal-ai/nano-banana-2', editEndpoint: 'fal-ai/nano-banana-2/edit', costPerImage: 7, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'], isNew: true },
-  { id: 'nano-banana-pro', name: 'Nano Banana Pro', tagline: 'Google · qualité maximale', endpoint: 'fal-ai/nano-banana-pro', editEndpoint: 'fal-ai/nano-banana-pro/edit', costPerImage: 13, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'] },
-  { id: 'flux-2-pro', name: 'FLUX.2 [pro]', tagline: 'Black Forest Labs · photoréalisme', endpoint: 'fal-ai/flux-2-pro', editEndpoint: 'fal-ai/flux-2-pro/edit', costPerImage: 4, family: 'flux', maxImages: 1, resolutions: ['1K'] },
-  { id: 'flux-schnell', name: 'FLUX.1 [schnell]', tagline: 'Brouillons rapides et économiques', endpoint: 'fal-ai/flux/schnell', editEndpoint: null, costPerImage: 1, family: 'flux', maxImages: 4, resolutions: ['1K'] },
+  { id: 'nano-banana-2', name: 'Nano Banana 2', tagline: 'Google · polyvalent, texte lisible', endpoint: 'fal-ai/nano-banana-2', editEndpoint: 'fal-ai/nano-banana-2/edit', costPerImage: 7, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'], resolutionMultipliers: { '1K': 1, '2K': 1.5, '4K': 2 }, isNew: true },
+  { id: 'nano-banana-pro', name: 'Nano Banana Pro', tagline: 'Google · qualité maximale', endpoint: 'fal-ai/nano-banana-pro', editEndpoint: 'fal-ai/nano-banana-pro/edit', costPerImage: 13, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'], resolutionMultipliers: { '1K': 1, '2K': 1, '4K': 2 } },
+  { id: 'flux-2-pro', name: 'FLUX.2 [pro]', tagline: 'Black Forest Labs · photoréalisme', endpoint: 'fal-ai/flux-2-pro', editEndpoint: 'fal-ai/flux-2-pro/edit', costPerImage: 4, family: 'flux', maxImages: 1, resolutions: ['1K'], resolutionMultipliers: { '1K': 1 } },
+  { id: 'flux-schnell', name: 'FLUX.1 [schnell]', tagline: 'Brouillons rapides et économiques', endpoint: 'fal-ai/flux/schnell', editEndpoint: null, costPerImage: 1, family: 'flux', maxImages: 4, resolutions: ['1K'], resolutionMultipliers: { '1K': 1 } },
 ]
 
 export const IMAGE_SIZE_BY_RATIO: Record<Ratio, string> = {
@@ -49,7 +50,8 @@ export const IMAGE_EDIT = { endpoint: 'fal-ai/nano-banana-2/edit', name: 'Nano B
 /* ---------------- Image tools ---------------- */
 
 export const IMAGE_TOOLS = {
-  inpaint: { endpoint: 'fal-ai/flux-pro/v1/fill', name: 'FLUX.1 Fill [pro]', cost: 5 },
+  /** Billed on image megapixels (fal charges per MP). */
+  inpaint: { endpoint: 'fal-ai/flux-pro/v1/fill', name: 'FLUX.1 Fill [pro]', creditsPerMegapixel: 4.3, minCost: 5 },
   /** Billed on output megapixels (fal charges per output MP). */
   upscale: { endpoint: 'fal-ai/clarity-upscaler', name: 'Clarity Upscaler', creditsPerMegapixel: 2.6, minCost: 2 },
   relight: { endpoint: 'fal-ai/iclight-v2', name: 'IC-Light v2', cost: 9 },
@@ -158,6 +160,11 @@ export function upscaleCost(width: number, height: number, factor: 2 | 4): numbe
   return Math.max(IMAGE_TOOLS.upscale.minCost, Math.ceil(outputMegapixels * IMAGE_TOOLS.upscale.creditsPerMegapixel))
 }
 
+/** Credits for inpainting a width×height image (image megapixels × rate). */
+export function inpaintCost(width: number, height: number): number {
+  return Math.max(IMAGE_TOOLS.inpaint.minCost, Math.ceil(((width * height) / 1_000_000) * IMAGE_TOOLS.inpaint.creditsPerMegapixel))
+}
+
 /** Credits for reframing a video of `seconds` (billed per started second). */
 export function reframeCost(seconds: number, resolution: (typeof REFRAME.resolutions)[number]): number {
   return Math.max(1, Math.ceil(seconds)) * REFRAME.creditsPerSecond[resolution]
@@ -169,7 +176,8 @@ export function reframeCost(seconds: number, resolution: (typeof REFRAME.resolut
 export type GenerationInput =
   | { tool: 'image'; prompt: string; modelId: string; ratio: Ratio; resolution: ImageResolution; count: number; references: string[] }
   | { tool: 'edit'; prompt: string; ratio: Ratio; count: number; references: string[] }
-  | { tool: 'inpaint'; prompt: string; image: string; mask: string }
+  /** width/height: measured on the server from the file, never trusted from the client. */
+  | { tool: 'inpaint'; prompt: string; image: string; mask: string; width: number; height: number }
   /** width/height: measured on the server from the file, never trusted from the client. */
   | { tool: 'upscale'; image: string; factor: 2 | 4; prompt: string; width: number; height: number }
   | { tool: 'relight'; image: string; prompt: string }
@@ -201,12 +209,12 @@ export function quote(input: GenerationInput): number {
   switch (input.tool) {
     case 'image': {
       const model = IMAGE_MODELS.find((m) => m.id === input.modelId) ?? IMAGE_MODELS[0]
-      return Math.ceil(model.costPerImage * RESOLUTION_MULTIPLIER[input.resolution]) * input.count
+      return Math.ceil(model.costPerImage * (model.resolutionMultipliers[input.resolution] ?? 1)) * input.count
     }
     case 'edit':
       return IMAGE_EDIT.costPerImage * input.count
     case 'inpaint':
-      return IMAGE_TOOLS.inpaint.cost
+      return inpaintCost(input.width, input.height)
     case 'upscale':
       return upscaleCost(input.width, input.height, input.factor)
     case 'relight':
@@ -245,7 +253,7 @@ export const PLANS = [
 ] as const
 
 export type PlanId = (typeof PLANS)[number]['id']
-export const YEARLY_DISCOUNT = 0.3
+export const YEARLY_DISCOUNT = 0.15
 
 export const formatEuros = (cents: number) =>
   (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: cents % 100 ? 2 : 0 })

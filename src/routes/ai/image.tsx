@@ -5,7 +5,7 @@ import { Art } from '~/components/Art'
 import { Composer, type ComposerError } from '~/components/Composer'
 import { OptionRow, PopoverChip, ReferenceList, Segmented, Stepper } from '~/components/studio'
 import { Workspace } from '~/components/Workspace'
-import { IMAGE_MODELS, RATIOS, RESOLUTION_MULTIPLIER, quote, type ImageResolution, type Ratio } from '~/lib/catalog'
+import { IMAGE_MODELS, RATIOS, quote, type ImageResolution, type Ratio } from '~/lib/catalog'
 import { useJobs } from '~/lib/jobs'
 
 export const Route = createFileRoute('/ai/image')({
@@ -151,7 +151,7 @@ function ImagePage() {
                 }
               </PopoverChip>
               {model.resolutions.length > 1 && (
-                <Segmented label="Résolution" options={model.resolutions} value={resolution} onChange={setResolution} format={(r) => (RESOLUTION_MULTIPLIER[r] > 1 ? r : r)} />
+                <Segmented label="Résolution" options={model.resolutions} value={resolution} onChange={setResolution} />
               )}
               {model.maxImages > 1 && <Stepper label="Nombre d’images" value={count} min={1} max={model.maxImages} onChange={setCount} />}
             </>

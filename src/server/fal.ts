@@ -113,7 +113,7 @@ export async function buildFalRequest(input: GenerationInput, uploadToFal: (valu
     }
     case 'inpaint': {
       const [image_url, mask_url] = await Promise.all([uploadToFal(input.image), uploadToFal(input.mask)])
-      return { endpoint: IMAGE_TOOLS.inpaint.endpoint, modelName: IMAGE_TOOLS.inpaint.name, payload: { prompt: input.prompt, image_url, mask_url }, count: 1, ratio: null, tags: ['Inpaint'], prompt: input.prompt }
+      return { endpoint: IMAGE_TOOLS.inpaint.endpoint, modelName: IMAGE_TOOLS.inpaint.name, payload: { prompt: input.prompt, image_url, mask_url }, count: 1, ratio: null, tags: ['Inpaint', `${input.width}×${input.height}`], prompt: input.prompt }
     }
     case 'upscale': {
       const image_url = await uploadToFal(input.image)

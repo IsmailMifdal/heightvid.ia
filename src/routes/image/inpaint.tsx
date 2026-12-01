@@ -1,10 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ComposerError } from '~/components/Composer'
 import { MaskPainter } from '~/components/MaskPainter'
 import { MediaPicker } from '~/components/studio'
 import { Field, ToolLayout, inputClass, srcSearch } from '~/components/ToolLayout'
 import { IMAGE_TOOLS, quote } from '~/lib/catalog'
+import { loadImage } from '~/lib/files'
 import { useJobs } from '~/lib/jobs'
 
 export const Route = createFileRoute('/image/inpaint')({
@@ -20,15 +21,30 @@ function InpaintPage() {
   const [mask, setMask] = useState<string | null>(null)
   const [prompt, setPrompt] = useState('')
   const [error, setError] = useState<ComposerError | null>(null)
-  const input = { tool: 'inpaint' as const, prompt, image: image ?? '', mask: mask ?? '' }
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+
+  // Price estimate only: the server re-reads the dimensions from the file before charging.
+  useEffect(() => {
+    setSize(null)
+    if (!image) return
+    let cancelled = false
+    loadImage(image)
+      .then((img) => !cancelled && setSize({ width: img.naturalWidth, height: img.naturalHeight }))
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [image])
+
+  const input = { tool: 'inpaint' as const, prompt, image: image ?? '', mask: mask ?? '', width: size?.width ?? 0, height: size?.height ?? 0 }
 
   return (
     <ToolLayout
       eyebrow="Image"
       title="Inpaint"
-      description="Peignez la zone à remplacer, puis décrivez ce qui doit y apparaître. Le reste de l’image est conservé."
+      description={`Peignez la zone à remplacer, puis décrivez ce qui doit y apparaître. Le reste de l’image est conservé. Prix : ${IMAGE_TOOLS.inpaint.creditsPerMegapixel} crédits par mégapixel (${IMAGE_TOOLS.inpaint.minCost} minimum).`}
       engine={IMAGE_TOOLS.inpaint.name}
-      cost={quote(input)}
+      cost={size ? quote(input) : null}
       busy={submitting}
       error={error}
       jobs={jobs}

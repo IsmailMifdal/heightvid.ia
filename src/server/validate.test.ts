@@ -18,6 +18,13 @@ describe('prepareGeneration(): pricing inputs come from the file, not the client
     expect(quote(input)).toBe(4)
   })
 
+  it('inpaint: forged dimensions are replaced by the real ones', async () => {
+    const png = dataUri('img-256x320.png', 'image/png')
+    const input = await prepareGeneration({ tool: 'inpaint', prompt: 'x', image: png, mask: png, width: 99999, height: 99999 })
+    expect(input.tool === 'inpaint' && [input.width, input.height]).toEqual([256, 320])
+    expect(quote(input)).toBe(5)
+  })
+
   it('reframe: arbitrary remote URLs are refused (only fal CDN results can be fetched)', async () => {
     await expect(prepareGeneration({ tool: 'reframe', video: 'https://example.org/v.mp4', ratio: '9:16', resolution: '720p' })).rejects.toThrow(/importez-le/)
   })

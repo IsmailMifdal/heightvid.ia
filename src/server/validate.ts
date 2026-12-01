@@ -70,7 +70,15 @@ export function validateGeneration(raw: unknown): GenerationInput {
       return { tool: 'edit', prompt: str(r.prompt, 'prompt', { min: 1 }), ratio: oneOf(r.ratio, RATIOS, 'format'), count: int(r.count, 1, 4, 'nombre d’images'), references }
     }
     case 'inpaint':
-      return { tool: 'inpaint', prompt: str(r.prompt, 'prompt', { min: 1 }), image: media(r.image, 'image', ['image']), mask: media(r.mask, 'masque', ['image']) }
+      return {
+        tool: 'inpaint',
+        prompt: str(r.prompt, 'prompt', { min: 1 }),
+        image: media(r.image, 'image', ['image']),
+        mask: media(r.mask, 'masque', ['image']),
+        // Filled in by prepareGeneration from the file itself.
+        width: 0,
+        height: 0,
+      }
     case 'upscale':
       return {
         tool: 'upscale',
@@ -124,7 +132,7 @@ export function validateGeneration(raw: unknown): GenerationInput {
  */
 export async function prepareGeneration(raw: unknown): Promise<GenerationInput> {
   const input = validateGeneration(raw)
-  if (input.tool === 'upscale') {
+  if (input.tool === 'upscale' || input.tool === 'inpaint') {
     const { width, height } = await measureImage(input.image)
     return { ...input, width, height }
   }
