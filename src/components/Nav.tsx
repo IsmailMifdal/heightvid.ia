@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { Bell, ChevronDown, Gift, Menu, Sparkles, X } from 'lucide-react'
+import { ChevronDown, LogIn, Menu, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useCredits } from '~/lib/credits'
+import { useAccount } from '~/lib/account'
 import { AppLink } from './AppLink'
 import { Logo } from './Logo'
 
@@ -21,9 +21,10 @@ const NAV: NavItem[] = [
       { label: 'Créer une image', href: '/ai/image', hint: 'Texte vers image' },
       { label: 'Éditer une image', href: '/image/edit', hint: 'Retouche guidée par prompt' },
       { label: 'Personnage', href: '/image/character', hint: 'Un visage cohérent partout' },
-      { label: 'Upscale', href: '/upscale', hint: 'Jusqu’à 4K' },
-      { label: 'Inpaint', href: '/image/inpaint', hint: 'Remplacer une zone' },
+      { label: 'Inpaint', href: '/image/inpaint', hint: 'Repeindre une zone' },
+      { label: 'Upscale', href: '/upscale', hint: 'Agrandir ×2 ou ×4' },
       { label: 'Relight', href: '/apps/relight', hint: 'Changer l’éclairage' },
+      { label: 'Détourage', href: '/image/remove-bg', hint: 'Supprimer l’arrière-plan' },
     ],
   },
   {
@@ -32,14 +33,11 @@ const NAV: NavItem[] = [
     children: [
       { label: 'Créer une vidéo', href: '/ai/video', hint: 'Texte ou image vers vidéo' },
       { label: 'Recadrer', href: '/ai/video/reframe', hint: 'Passer du 16:9 au 9:16' },
-      { label: 'Salle de montage', href: '/editing-room', hint: 'Assembler vos plans' },
     ],
   },
   { label: 'Audio', href: '/audio' },
-  { label: 'MCP', href: '/mcp', badge: 'Agents' },
   { label: 'Studios', href: '/studios' },
-  { label: 'Communauté', href: '/community' },
-  { label: 'Concours', href: '/contests' },
+  { label: 'MCP', href: '/mcp', badge: 'Bientôt' },
 ]
 
 function Dropdown({ item, pathname }: { item: NavItem; pathname: string }) {
@@ -87,7 +85,8 @@ function Dropdown({ item, pathname }: { item: NavItem; pathname: string }) {
 
 export function Nav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const { balance } = useCredits()
+  const { user } = useAccount()
+  const initials = user ? user.name.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase() : ''
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => setMobileOpen(false), [pathname])
@@ -123,37 +122,34 @@ export function Nav() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1.5">
-          <Link
-            to="/pricing"
-            className="relative hidden rounded-lg bg-white/6 px-3 py-1.5 text-sm font-medium hover:bg-white/10 sm:block"
-          >
+          <Link to="/pricing" className="hidden rounded-lg bg-white/6 px-3 py-1.5 text-sm font-medium hover:bg-white/10 sm:block">
             Tarifs
-            <span className="absolute -right-2 -top-2 rounded-full bg-accent px-1.5 text-[10px] font-semibold text-ink-950">
-              -30%
-            </span>
           </Link>
-          <Link
-            to="/pricing"
-            className="flex items-center gap-1.5 rounded-lg border border-white/8 px-2.5 py-1.5 text-sm tabular-nums hover:border-white/20"
-            title="Crédits disponibles"
-          >
-            <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
-            <span aria-label={`${balance} crédits`}>{balance}</span>
-          </Link>
-          <button type="button" className="hidden rounded-lg p-2 text-muted hover:bg-white/5 hover:text-fg sm:block" aria-label="Cadeau du jour">
-            <Gift className="h-4.5 w-4.5" />
-          </button>
-          <button type="button" className="relative hidden rounded-lg p-2 text-muted hover:bg-white/5 hover:text-fg sm:block" aria-label="Notifications">
-            <Bell className="h-4.5 w-4.5" />
-            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />
-          </button>
-          <div
-            className="ml-1 grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-accent to-violet text-xs font-semibold text-ink-950"
-            aria-label="Mon compte"
-            role="img"
-          >
-            MO
-          </div>
+          {user ? (
+            <>
+              <Link
+                to="/account"
+                className="flex items-center gap-1.5 rounded-lg border border-white/8 px-2.5 py-1.5 text-sm tabular-nums hover:border-white/20"
+                title="Crédits disponibles"
+              >
+                <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span aria-label={`${user.credits} crédits`}>{user.credits}</span>
+              </Link>
+              <Link
+                to="/account"
+                className="ml-1 grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-accent to-violet text-xs font-semibold text-ink-950"
+                aria-label={`Mon compte (${user.name})`}
+                title={user.email}
+              >
+                {initials}
+              </Link>
+            </>
+          ) : (
+            <Link to="/login" search={{ redirect: pathname }} className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-ink-950 hover:brightness-110">
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              Connexion
+            </Link>
+          )}
           <button
             type="button"
             className="rounded-lg p-2 text-muted hover:bg-white/5 hover:text-fg lg:hidden"
@@ -184,8 +180,11 @@ export function Nav() {
               )}
             </div>
           ))}
-          <Link to="/pricing" className="mt-4 block rounded-xl bg-accent py-2.5 text-center font-medium text-ink-950">
-            Voir les offres
+          <Link to={user ? '/account' : '/login'} className="mt-4 block rounded-xl bg-accent py-2.5 text-center font-medium text-ink-950">
+            {user ? 'Mon compte' : 'Connexion / inscription'}
+          </Link>
+          <Link to="/pricing" className="mt-2 block rounded-xl border border-white/10 py-2.5 text-center font-medium">
+            Tarifs
           </Link>
         </nav>
       )}

@@ -92,6 +92,9 @@ function McpPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12">
+      <p className="mb-6 rounded-xl border border-violet/30 bg-violet/10 px-4 py-2 text-sm">
+        <strong>En préparation.</strong> Le serveur MCP Prismora n’est pas encore en ligne : cette page décrit comment il fonctionnera.
+      </p>
       <p className="text-xs font-medium uppercase tracking-[0.2em] text-violet">Serveur MCP</p>
       <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight md:text-5xl">Générez images et vidéos depuis votre assistant</h1>
       <p className="mt-4 max-w-2xl text-muted">Connectez Prismora une fois, puis demandez simplement ce que vous voulez. L’assistant choisit les outils, affiche le coût et récupère les résultats.</p>

@@ -1,0 +1,107 @@
+import {
+  CAMERA_PRESETS,
+  IMAGE_MODELS,
+  RATIOS,
+  REFRAME,
+  SFX,
+  TTS,
+  VIDEO_MODELS,
+  type GenerationInput,
+  type ImageResolution,
+  type Ratio,
+} from '~/lib/catalog'
+
+export class ValidationError extends Error {}
+
+const MAX_DATA_URI = 6_000_000 // ~4.4 MB file once base64-decoded
+
+function str(v: unknown, field: string, { min = 0, max = 4000 } = {}): string {
+  if (typeof v !== 'string') throw new ValidationError(`Champ « ${field} » manquant.`)
+  const s = v.trim()
+  if (s.length < min) throw new ValidationError(min <= 1 ? `Le champ « ${field} » est vide.` : `« ${field} » : ${min} caractères minimum.`)
+  if (s.length > max) throw new ValidationError(`« ${field} » : ${max} caractères maximum.`)
+  return s
+}
+
+function media(v: unknown, field: string, kinds: string[]): string {
+  if (typeof v !== 'string' || v.length === 0) throw new ValidationError(`Ajoutez un fichier (${field}).`)
+  if (v.startsWith('https://')) return v
+  const m = /^data:([\w.+-]+)\//.exec(v)
+  if (!m || !kinds.includes(m[1])) throw new ValidationError(`Format de fichier non pris en charge (${field}).`)
+  if (v.length > MAX_DATA_URI) throw new ValidationError(`Fichier trop lourd (${field}) : 4 Mo maximum.`)
+  return v
+}
+
+function oneOf<T extends string | number>(v: unknown, allowed: readonly T[], field: string): T {
+  if (!allowed.includes(v as T)) throw new ValidationError(`Valeur invalide pour « ${field} ».`)
+  return v as T
+}
+
+function int(v: unknown, min: number, max: number, field: string): number {
+  const n = Number(v)
+  if (!Number.isInteger(n) || n < min || n > max) throw new ValidationError(`« ${field} » doit être entre ${min} et ${max}.`)
+  return n
+}
+
+export function validateGeneration(raw: unknown): GenerationInput {
+  if (!raw || typeof raw !== 'object') throw new ValidationError('Requête invalide.')
+  const r = raw as Record<string, unknown>
+  switch (r.tool) {
+    case 'image': {
+      const model = IMAGE_MODELS.find((m) => m.id === r.modelId)
+      if (!model) throw new ValidationError('Modèle inconnu.')
+      const references = Array.isArray(r.references) ? r.references.slice(0, 4).map((x) => media(x, 'référence', ['image'])) : []
+      return {
+        tool: 'image',
+        prompt: str(r.prompt, 'prompt', { min: 1 }),
+        modelId: model.id,
+        ratio: oneOf(r.ratio, RATIOS, 'format'),
+        resolution: oneOf(r.resolution, model.resolutions, 'résolution') as ImageResolution,
+        count: int(r.count, 1, model.maxImages, 'nombre d’images'),
+        references: model.editEndpoint ? references : [],
+      }
+    }
+    case 'edit': {
+      const references = Array.isArray(r.references) ? r.references.slice(0, 4).map((x) => media(x, 'image', ['image'])) : []
+      if (references.length === 0) throw new ValidationError('Ajoutez au moins une image.')
+      return { tool: 'edit', prompt: str(r.prompt, 'prompt', { min: 1 }), ratio: oneOf(r.ratio, RATIOS, 'format'), count: int(r.count, 1, 4, 'nombre d’images'), references }
+    }
+    case 'inpaint':
+      return { tool: 'inpaint', prompt: str(r.prompt, 'prompt', { min: 1 }), image: media(r.image, 'image', ['image']), mask: media(r.mask, 'masque', ['image']) }
+    case 'upscale':
+      return {
+        tool: 'upscale',
+        image: media(r.image, 'image', ['image']),
+        factor: oneOf(Number(r.factor), [2, 4] as const, 'facteur'),
+        prompt: typeof r.prompt === 'string' ? r.prompt.trim().slice(0, 500) : '',
+      }
+    case 'relight':
+      return { tool: 'relight', image: media(r.image, 'image', ['image']), prompt: str(r.prompt, 'éclairage', { min: 1, max: 500 }) }
+    case 'remove-bg':
+      return { tool: 'remove-bg', image: media(r.image, 'image', ['image']) }
+    case 'video': {
+      const model = VIDEO_MODELS.find((m) => m.id === r.modelId)
+      if (!model) throw new ValidationError('Modèle inconnu.')
+      return {
+        tool: 'video',
+        prompt: str(r.prompt, 'prompt', { min: 1, max: 2000 }),
+        modelId: model.id,
+        ratio: oneOf(r.ratio, model.ratios, 'format') as Ratio,
+        duration: oneOf(Number(r.duration), model.durations, 'durée'),
+        resolution: oneOf(r.resolution, model.resolutions, 'résolution'),
+        camera: oneOf(r.camera, CAMERA_PRESETS.map((c) => c.label), 'caméra'),
+        image: r.image ? media(r.image, 'image de départ', ['image']) : null,
+      }
+    }
+    case 'reframe':
+      return { tool: 'reframe', video: media(r.video, 'vidéo', ['video']), ratio: oneOf(r.ratio, REFRAME.ratios, 'format') }
+    case 'tts':
+      return { tool: 'tts', text: str(r.text, 'texte', { min: 1, max: TTS.maxChars }), voice: oneOf(r.voice, TTS.voices, 'voix') }
+    case 'music':
+      return { tool: 'music', prompt: str(r.prompt, 'description', { min: 1, max: 1000 }) }
+    case 'sfx':
+      return { tool: 'sfx', prompt: str(r.prompt, 'description', { min: 1, max: 500 }), duration: int(r.duration, SFX.minSeconds, SFX.maxSeconds, 'durée') }
+    default:
+      throw new ValidationError('Outil inconnu.')
+  }
+}

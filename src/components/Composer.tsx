@@ -1,9 +1,34 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { GenerateButton } from './studio'
 
+export interface ComposerError {
+  message: string
+  code?: 'auth' | 'credits'
+}
+
+/** Inline error with the right follow-up link (log in, buy credits). */
+export function ErrorLine({ error, id }: { error: ComposerError; id?: string }) {
+  const redirect = useRouterState({ select: (s) => s.location.href })
+  return (
+    <p id={id} role="alert" className="mt-2 text-sm text-accent-soft">
+      {error.message}{' '}
+      {error.code === 'auth' && (
+        <Link to="/login" search={{ redirect }} className="underline underline-offset-2 hover:text-fg">
+          Se connecter
+        </Link>
+      )}
+      {error.code === 'credits' && (
+        <Link to="/pricing" className="underline underline-offset-2 hover:text-fg">
+          Acheter des crédits
+        </Link>
+      )}
+    </p>
+  )
+}
+
 /**
- * Bottom prompt bar shared by the image and video workspaces.
+ * Bottom prompt bar shared by the generation workspaces.
  * Submits on the button or Ctrl/Cmd+Enter.
  */
 export function Composer({
@@ -13,8 +38,10 @@ export function Composer({
   leading,
   settings,
   cost,
+  busy,
   error,
   onSubmit,
+  maxLength = 2000,
 }: {
   prompt: string
   onPromptChange: (v: string) => void
@@ -22,8 +49,10 @@ export function Composer({
   leading?: ReactNode
   settings: ReactNode
   cost: number
-  error: 'empty' | 'credits' | null
+  busy?: boolean
+  error: ComposerError | null
   onSubmit: () => void
+  maxLength?: number
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -37,7 +66,7 @@ export function Composer({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    onSubmit()
+    if (!busy) onSubmit()
   }
 
   return (
@@ -49,39 +78,26 @@ export function Composer({
           <textarea
             ref={textareaRef}
             value={prompt}
+            maxLength={maxLength}
             onChange={(e) => onPromptChange(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault()
-                onSubmit()
+                if (!busy) onSubmit()
               }
             }}
             rows={2}
             placeholder={placeholder}
             className="w-full resize-none bg-transparent py-1 text-[15px] leading-relaxed placeholder:text-muted/70 focus:outline-none"
-            aria-invalid={error === 'empty'}
             aria-describedby={error ? 'composer-error' : undefined}
           />
         </label>
       </div>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <div className="flex flex-1 flex-wrap items-center gap-2">{settings}</div>
-        <GenerateButton cost={cost} />
+        <GenerateButton cost={cost} busy={busy} />
       </div>
-      {error && (
-        <p id="composer-error" role="alert" className="mt-2 text-sm text-accent-soft">
-          {error === 'empty' ? (
-            'Décrivez d’abord ce que vous voulez générer.'
-          ) : (
-            <>
-              Crédits insuffisants pour cette génération ({cost}).{' '}
-              <Link to="/pricing" className="underline underline-offset-2 hover:text-fg">
-                Recharger
-              </Link>
-            </>
-          )}
-        </p>
-      )}
+      {error && <ErrorLine error={error} id="composer-error" />}
     </form>
   )
 }

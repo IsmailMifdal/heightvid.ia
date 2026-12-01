@@ -1,98 +1,83 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { GenerationInput, ToolId } from '~/lib/catalog'
+import { deleteJob, generate, listJobs } from '~/server/functions'
+import type { JobDTO } from '~/server/jobs'
+import { useAccount } from './account'
 
-export type JobKind = 'image' | 'video'
+export type { JobDTO }
 
-export interface Job {
-  id: string
-  kind: JobKind
-  prompt: string
-  modelName: string
-  ratio: string
-  /** Number of outputs (images) or 1 for video. */
-  count: number
-  cost: number
-  /** Short labels shown under the job, e.g. "2K", "10 s", "Orbite 360°". */
-  tags: string[]
-  createdAt: number
-  status: 'running' | 'done'
-  progress: number
-}
-
-const MAX_STORED = 40
-const DURATION_MS: Record<JobKind, number> = { image: 2600, video: 5200 }
-
-function storageKey(kind: JobKind) {
-  return `prismora:jobs:${kind}`
-}
-
-function loadJobs(kind: JobKind): Job[] {
-  try {
-    const raw = window.localStorage.getItem(storageKey(kind))
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    if (!Array.isArray(parsed)) return []
-    // Jobs interrupted by a reload are shown as finished: the simulation has no server to resume from.
-    return (parsed as Job[]).map((j) => ({ ...j, status: 'done', progress: 100 }))
-  } catch {
-    return []
-  }
-}
-
-function saveJobs(kind: JobKind, jobs: Job[]) {
-  try {
-    window.localStorage.setItem(storageKey(kind), JSON.stringify(jobs.slice(0, MAX_STORED)))
-  } catch {
-    // Ignore: history is a convenience.
-  }
-}
+const POLL_MS = 2500
 
 /**
- * Simulated generation queue. Jobs progress on a timer and land in a per-kind history
- * kept in localStorage. Replace `submit` with a real API call to go beyond the mock-up.
+ * Generation history for a set of tools, kept on the server. Polls while any job is running and
+ * refreshes the credit balance when jobs are submitted or settle (a failed job is refunded).
  */
-export function useJobs(kind: JobKind) {
-  const [jobs, setJobs] = useState<Job[]>([])
-  // Only write back once the stored history has been read, or the empty initial state would erase it.
-  const [ready, setReady] = useState(false)
+export function useJobs(tools: ToolId[]) {
+  const { user, refresh } = useAccount()
+  const [jobs, setJobs] = useState<JobDTO[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const key = tools.join(',')
+  const prevRunning = useRef(0)
+
+  const load = useCallback(async () => {
+    const res = await listJobs({ data: { tools: key.split(',') as ToolId[] } })
+    if (res.ok) setJobs(res.data)
+    setLoading(false)
+  }, [key])
 
   useEffect(() => {
-    setJobs(loadJobs(kind))
-    setReady(true)
-  }, [kind])
+    if (!user) {
+      setJobs([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    void load()
+  }, [user?.id, load]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const running = jobs.filter((j) => j.status === 'running').length
   useEffect(() => {
-    if (ready) saveJobs(kind, jobs)
-  }, [ready, kind, jobs])
-
-  const hasRunning = jobs.some((j) => j.status === 'running')
-
-  useEffect(() => {
-    if (!hasRunning) return
-    const tickMs = 100
-    const step = (100 * tickMs) / DURATION_MS[kind]
-    const timer = window.setInterval(() => {
-      setJobs((current) =>
-        current.map((j) => {
-          if (j.status !== 'running') return j
-          // Ease out a little so the bar slows near the end, like a real queue.
-          const progress = Math.min(100, j.progress + step * (j.progress > 80 ? 0.6 : 1.15))
-          return progress >= 100 ? { ...j, progress: 100, status: 'done' } : { ...j, progress }
-        }),
-      )
-    }, tickMs)
+    if (running === 0) return
+    const timer = window.setInterval(() => void load(), POLL_MS)
     return () => window.clearInterval(timer)
-  }, [hasRunning, kind])
+  }, [running, load])
+
+  // A job just settled: the balance may have changed (refund on failure).
+  useEffect(() => {
+    if (running < prevRunning.current) void refresh()
+    prevRunning.current = running
+  }, [running, refresh])
 
   const submit = useCallback(
-    (job: Omit<Job, 'id' | 'kind' | 'createdAt' | 'status' | 'progress'>) => {
-      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-      setJobs((current) => [{ ...job, id, kind, createdAt: Date.now(), status: 'running', progress: 0 }, ...current])
-      return id
+    async (input: GenerationInput): Promise<{ ok: true } | { ok: false; error: string; code?: 'auth' | 'credits' }> => {
+      setSubmitting(true)
+      setError(null)
+      try {
+        const res = await generate({ data: input })
+        if (!res.ok) {
+          setError(res.error)
+          return res
+        }
+        setJobs((current) => [res.data, ...current])
+        void refresh()
+        return { ok: true }
+      } catch {
+        const msg = 'Connexion au serveur impossible. Vérifiez votre réseau et réessayez.'
+        setError(msg)
+        return { ok: false, error: msg }
+      } finally {
+        setSubmitting(false)
+      }
     },
-    [kind],
+    [refresh],
   )
 
-  const remove = useCallback((id: string) => setJobs((current) => current.filter((j) => j.id !== id)), [])
-  const clear = useCallback(() => setJobs((current) => current.filter((j) => j.status === 'running')), [])
+  const remove = useCallback(async (id: string) => {
+    setJobs((current) => current.filter((j) => j.id !== id || j.status === 'running'))
+    await deleteJob({ data: { id } })
+  }, [])
 
-  return { jobs, submit, remove, clear }
+  return { jobs, loading, submitting, error, setError, submit, remove }
 }

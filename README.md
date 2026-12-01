@@ -1,9 +1,10 @@
 # Prismora · heightvid.ia
 
-Clone d’interface d’une suite créative IA (image, vidéo, audio), construit à partir du rapport de rétro-ingénierie de higgsfield.ai.
-La structure, la navigation et le parcours de génération sont reproduits ; la marque, les textes, les noms de modèles et les visuels sont originaux.
+Suite créative IA (image, vidéo, audio) inspirée de la structure de higgsfield.ai, avec sa propre marque.
+Les générations passent par [fal.ai](https://fal.ai), les comptes et crédits sont stockés dans Postgres, les paiements passent par Stripe Checkout.
 
-C’est une **maquette fonctionnelle** : aucune requête n’est envoyée à un modèle d’IA. Les résultats sont des illustrations SVG générées localement à partir du prompt.
+Sans clé fal.ai, le site tourne en **mode démo** : tout fonctionne (comptes, crédits, historique), mais les résultats sont des aperçus simulés.
+Sans clé Stripe, les boutons de paiement sont désactivés.
 
 ## Stack
 
@@ -13,12 +14,13 @@ Même socle que le site analysé :
 - Tailwind CSS v4
 - Inter et Space Grotesk auto-hébergées (`@fontsource-variable`)
 - Icônes `lucide-react`
+- Postgres (driver `postgres`), base hébergée sur Railway
 
 ## Démarrer
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+DATABASE_URL=postgres://… npm run dev        # http://localhost:3000
 ```
 
 ```bash
@@ -37,33 +39,60 @@ Le plugin [Nitro](https://nitro.build) (`vite.config.ts`) emballe le serveur sel
 npx vercel deploy --prod
 ```
 
-## Pages
+## Variables d’environnement
 
-| Route | Contenu |
+| Variable | Rôle |
 | --- | --- |
-| `/` | Accueil : hero avec prompt, outils, nouveautés, studios, section agents/MCP, concours |
-| `/ai/image` | Espace de génération d’images : modèle, format, résolution, nombre d’images, coût en crédits en direct, historique |
-| `/ai/video` | Espace vidéo : onglets Créer/Éditer, mode Référence/Prolonger, mouvements de caméra, durée, résolution |
-| `/mcp` | Connexion d’un assistant (Claude, Claude Code, ChatGPT, CLI, autre) et outils exposés |
-| `/studios` | Ateliers métier (pub, shorts, immobilier, avatar, manga…) |
-| `/pricing` | Offres et recharge de crédits fictifs |
-| `/api/server-time` | Route serveur JSON `{ server_now_ms, source }` |
-| `/*` | Toute autre route de la carte du site affiche « Bientôt disponible » |
+| `DATABASE_URL` | Postgres (comptes, sessions, crédits, historique). Le schéma est créé automatiquement au premier appel. |
+| `FAL_KEY` | Clé API fal.ai. Sans elle : mode démo. |
+| `STRIPE_SECRET_KEY` | Clé secrète Stripe (`sk_test_…` pour tester, `sk_live_…` en production). Sans elle : paiement désactivé. |
 
-## Fonctionnement de la maquette
+### Stripe
 
-- **Crédits** (`src/lib/credits.tsx`) : solde de départ de 200, débité à chaque génération, conservé dans `localStorage`. La page Tarifs permet d’en rajouter.
-- **Coûts** (`src/lib/catalog.ts`) : image = coût du modèle × multiplicateur de résolution × nombre ; vidéo = coût/seconde × durée × multiplicateur de résolution.
-- **Jobs** (`src/lib/jobs.ts`) : file simulée avec barre de progression, historique par type conservé dans `localStorage`. Pour brancher une vraie API, remplacez `submit` par un appel réseau et la progression par un suivi du job.
-- **Visuels** (`src/components/Art.tsx`) : scènes SVG procédurales (paysage, ville, vagues, halos) dérivées du prompt. Elles remplacent les vidéos en lecture auto de l’original, pour un poids de page bien plus faible. Chaque résultat se télécharge en SVG.
+1. Ajoutez `STRIPE_SECRET_KEY` dans Vercel (Settings → Environment Variables), puis redéployez.
+2. Créez un webhook (Stripe → Developers → Webhooks) vers `https://<votre-domaine>/api/stripe/webhook` pour les événements
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.deleted`.
+   Le webhook relit chaque événement auprès de Stripe : aucun secret de signature n’est nécessaire.
+3. Pour le bouton « Factures et abonnement », enregistrez une fois la configuration du portail client (Stripe → Settings → Billing → Customer portal).
 
-## Écarts volontaires avec le site analysé
+Les packs de crédits sont crédités dès le retour de Checkout (vérification côté serveur) ; les renouvellements d’abonnement passent par le webhook. Chaque paiement n’est crédité qu’une fois.
 
-- Le zoom reste autorisé (pas de `maximum-scale=1, user-scalable=no`).
-- Pas d’analytics, de pixels publicitaires ni de `fetch` global patché.
-- Aucune URL construite avec une variable non définie (le bug `/ai/undefined` relevé dans le rapport).
-- Lien d’évitement « Aller au contenu », onglets et sélecteurs avec rôles ARIA, animations coupées si `prefers-reduced-motion`.
+## Fonctionnalités
+
+| Route | Outil | Modèle fal.ai |
+| --- | --- | --- |
+| `/ai/image` | Texte → image, avec jusqu’à 4 références | Nano Banana 2 / Pro, FLUX.2 [pro], FLUX.1 [schnell] |
+| `/image/edit` | Édition guidée par prompt | Nano Banana 2 Edit |
+| `/image/character` | Personnage cohérent | Nano Banana 2 Edit |
+| `/image/inpaint` | Repeindre une zone au pinceau | FLUX.1 Fill [pro] |
+| `/upscale` | Agrandissement ×2 / ×4 | Clarity Upscaler |
+| `/apps/relight` | Rééclairage | IC-Light v2 |
+| `/image/remove-bg` | Détourage | BiRefNet v2 |
+| `/ai/video` | Texte ou image → vidéo, mouvements de caméra | Seedance 1.5 Pro, Kling 2.5 Turbo Pro, Hailuo 02 |
+| `/ai/video/reframe` | Recadrage vidéo | LTX 2.3 Reframe |
+| `/audio` | Voix off, musique, bruitages | ElevenLabs Multilingual v2, Lyria 2, ElevenLabs SFX v2 |
+| `/login`, `/account` | Inscription, connexion, solde, historique des crédits | |
+| `/pricing` | Packs de crédits et abonnements | Stripe Checkout |
+
+Les identifiants de modèles et leurs paramètres sont regroupés dans `src/lib/catalog.ts`. Ils ont été vérifiés contre les types de `@fal-ai/client` 1.11 (novembre 2026) ; si fal renomme un modèle, il suffit de modifier ce fichier.
+
+### Crédits
+
+- 30 crédits offerts à l’inscription.
+- Le prix est calculé côté serveur (`quote()` dans `catalog.ts`) et débité atomiquement avant l’envoi ; un job qui échoue est remboursé automatiquement.
+- Les fichiers envoyés (références, masques, vidéos) sont réduits dans le navigateur puis déposés sur le stockage fal ; 4 Mo maximum par fichier.
+
+## Architecture
+
+- `src/server/` : code serveur uniquement (Postgres, sessions scrypt + cookie httpOnly, fal.ai, Stripe, validation).
+- `src/server/functions.ts` : fonctions serveur TanStack Start appelées par les pages.
+- `src/routes/api/stripe/webhook.ts` : webhook Stripe.
+- Les pages interrogent l’état des jobs toutes les 2,5 s tant qu’une génération est en cours.
+
+## Tests locaux
+
+L’application peut être testée sans clés en pointant `FAL_QUEUE_URL`, `FAL_REST_URL` et `STRIPE_API_URL` vers un faux serveur local.
 
 ## Avertissement
 
-Projet de démonstration sans lien avec Higgsfield. Aucun logo, texte, vidéo ni nom de modèle du site d’origine n’est repris.
+Projet sans lien avec Higgsfield. Aucun logo, texte ni vidéo du site d’origine n’est repris.

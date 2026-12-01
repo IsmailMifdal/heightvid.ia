@@ -2,10 +2,10 @@ import { AppLink } from './AppLink'
 import { Logo } from './Logo'
 
 const COLUMNS = [
-  { title: 'Créer', links: [['Image', '/ai/image'], ['Vidéo', '/ai/video'], ['Audio', '/audio'], ['Upscale', '/upscale']] },
-  { title: 'Studios', links: [['Tous les studios', '/studios'], ['Studio Pub', '/studios'], ['Studio Shorts', '/studios'], ['Salle de montage', '/editing-room']] },
-  { title: 'Intégrations', links: [['Serveur MCP', '/mcp'], ['Plugin Figma', '/plugins/figma'], ['Plugin Blender', '/plugins/blender'], ['CLI', '/mcp']] },
-  { title: 'Ressources', links: [['Académie', '/academy'], ['Blog', '/blog'], ['Concours', '/contests'], ['Tarifs', '/pricing']] },
+  { title: 'Créer', links: [['Image', '/ai/image'], ['Vidéo', '/ai/video'], ['Audio', '/audio'], ['Personnage', '/image/character']] },
+  { title: 'Outils', links: [['Éditer', '/image/edit'], ['Inpaint', '/image/inpaint'], ['Upscale', '/upscale'], ['Relight', '/apps/relight'], ['Détourage', '/image/remove-bg'], ['Recadrer une vidéo', '/ai/video/reframe']] },
+  { title: 'Studios', links: [['Tous les studios', '/studios'], ['Serveur MCP (bientôt)', '/mcp']] },
+  { title: 'Compte', links: [['Tarifs', '/pricing'], ['Mon compte', '/account'], ['Connexion', '/login']] },
 ] as const
 
 export function Footer() {
@@ -18,7 +18,7 @@ export function Footer() {
             Prismora
           </div>
           <p className="mt-3 max-w-xs text-sm text-muted">
-            Maquette d’une suite créative IA. Les visuels sont générés localement, aucune requête n’est envoyée à un modèle.
+            Suite créative IA : images, vidéos et audio générés par les meilleurs modèles du moment, via fal.ai.
           </p>
         </div>
         {COLUMNS.map((col) => (
@@ -36,7 +36,7 @@ export function Footer() {
           </div>
         ))}
       </div>
-      <div className="border-t border-white/6 py-5 text-center text-xs text-muted">© 2026 Prismora · Projet de démonstration</div>
+      <div className="border-t border-white/6 py-5 text-center text-xs text-muted">© 2026 Prismora</div>
     </footer>
   )
 }

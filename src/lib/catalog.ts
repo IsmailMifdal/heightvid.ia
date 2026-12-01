@@ -1,83 +1,236 @@
-// All model names, prices and studios here are fictional placeholders for the mock-up.
+// Shared by client (UI, displayed prices) and server (authoritative pricing).
+// Endpoints are fal.ai model ids; change them here if fal renames a model.
 
 export type Ratio = '1:1' | '3:4' | '4:3' | '16:9' | '9:16'
-
 export const RATIOS: Ratio[] = ['1:1', '3:4', '4:3', '16:9', '9:16']
+export const ratioToCss = (ratio: string) => ratio.replace(':', ' / ')
 
-export function ratioToCss(ratio: Ratio): string {
-  return ratio.replace(':', ' / ')
-}
+export type JobKind = 'image' | 'video' | 'audio'
+
+/* ---------------- Image generation ---------------- */
+// Endpoint ids and input fields checked against the typed endpoint map of @fal-ai/client 1.11 (Nov 2026).
+
+export type ImageResolution = '1K' | '2K' | '4K'
+export const RESOLUTION_MULTIPLIER: Record<ImageResolution, number> = { '1K': 1, '2K': 1.5, '4K': 2.5 }
 
 export interface ImageModel {
   id: string
   name: string
   tagline: string
-  /** Credits for one 1K image. */
-  baseCost: number
+  endpoint: string
+  /** Endpoint used when reference images are attached; null when the model can't take references. */
+  editEndpoint: string | null
+  costPerImage: number
+  /** Nano Banana takes `aspect_ratio` + `resolution`; FLUX takes `image_size`. */
+  family: 'gemini' | 'flux'
+  maxImages: number
+  resolutions: ImageResolution[]
   isNew?: boolean
 }
 
 export const IMAGE_MODELS: ImageModel[] = [
-  { id: 'prism-cinema', name: 'Prism Cinema', tagline: 'Rendu cinéma, lumière naturelle', baseCost: 2, isNew: true },
-  { id: 'lumen-pro', name: 'Lumen Pro', tagline: 'Détails fins et texte lisible', baseCost: 3 },
-  { id: 'draft-flash', name: 'Draft Flash', tagline: 'Brouillons rapides et économiques', baseCost: 1 },
-  { id: 'atelier-ink', name: 'Atelier Ink', tagline: 'Illustration, manga et encre', baseCost: 2 },
+  { id: 'nano-banana-2', name: 'Nano Banana 2', tagline: 'Google · polyvalent, texte lisible', endpoint: 'fal-ai/nano-banana-2', editEndpoint: 'fal-ai/nano-banana-2/edit', costPerImage: 4, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'], isNew: true },
+  { id: 'nano-banana-pro', name: 'Nano Banana Pro', tagline: 'Google · qualité maximale', endpoint: 'fal-ai/nano-banana-pro', editEndpoint: 'fal-ai/nano-banana-pro/edit', costPerImage: 8, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'] },
+  { id: 'flux-2-pro', name: 'FLUX.2 [pro]', tagline: 'Black Forest Labs · photoréalisme', endpoint: 'fal-ai/flux-2-pro', editEndpoint: 'fal-ai/flux-2-pro/edit', costPerImage: 4, family: 'flux', maxImages: 1, resolutions: ['1K'] },
+  { id: 'flux-schnell', name: 'FLUX.1 [schnell]', tagline: 'Brouillons rapides et économiques', endpoint: 'fal-ai/flux/schnell', editEndpoint: null, costPerImage: 1, family: 'flux', maxImages: 4, resolutions: ['1K'] },
 ]
 
-export const IMAGE_RESOLUTIONS = [
-  { id: '1K', multiplier: 1 },
-  { id: '2K', multiplier: 2 },
-  { id: '4K', multiplier: 4 },
-] as const
-export type ImageResolution = (typeof IMAGE_RESOLUTIONS)[number]['id']
-
-export function imageCost(modelId: string, resolution: ImageResolution, count: number): number {
-  const model = IMAGE_MODELS.find((m) => m.id === modelId) ?? IMAGE_MODELS[0]
-  const mult = IMAGE_RESOLUTIONS.find((r) => r.id === resolution)?.multiplier ?? 1
-  return model.baseCost * mult * count
+export const IMAGE_SIZE_BY_RATIO: Record<Ratio, string> = {
+  '1:1': 'square_hd',
+  '3:4': 'portrait_4_3',
+  '4:3': 'landscape_4_3',
+  '16:9': 'landscape_16_9',
+  '9:16': 'portrait_16_9',
 }
+
+/** Default editing model (edit page and character page). */
+export const IMAGE_EDIT = { endpoint: 'fal-ai/nano-banana-2/edit', name: 'Nano Banana 2 Edit', costPerImage: 4 }
+
+/* ---------------- Image tools ---------------- */
+
+export const IMAGE_TOOLS = {
+  inpaint: { endpoint: 'fal-ai/flux-pro/v1/fill', name: 'FLUX.1 Fill [pro]', cost: 5 },
+  upscale: { endpoint: 'fal-ai/clarity-upscaler', name: 'Clarity Upscaler', cost: { 2: 5, 4: 8 } as Record<2 | 4, number> },
+  relight: { endpoint: 'fal-ai/iclight-v2', name: 'IC-Light v2', cost: 5 },
+  removeBg: { endpoint: 'fal-ai/birefnet/v2', name: 'BiRefNet v2', cost: 1 },
+} as const
+
+/* ---------------- Video ---------------- */
 
 export interface VideoModel {
   id: string
   name: string
   tagline: string
-  /** Credits per second at 720p. */
+  textEndpoint: string
+  imageEndpoint: string
+  durations: number[]
+  /** Ratios the text-to-video endpoint accepts; image-to-video follows the start image. */
+  ratios: Ratio[]
+  resolutions: string[]
+  /** Credits per second of output at the first resolution. */
   costPerSecond: number
+  /** Extra multiplier per resolution (index aligned with `resolutions`). */
+  resolutionMultipliers: number[]
   isNew?: boolean
 }
 
 export const VIDEO_MODELS: VideoModel[] = [
-  { id: 'drift-2', name: 'Drift 2', tagline: 'Mouvements de caméra maîtrisés', costPerSecond: 8, isNew: true },
-  { id: 'ember-motion', name: 'Ember Motion', tagline: 'Personnages expressifs, son natif', costPerSecond: 12 },
-  { id: 'pulse-lite', name: 'Pulse Lite', tagline: 'Rapide, idéal pour les tests', costPerSecond: 4 },
+  {
+    id: 'seedance-1-5-pro',
+    name: 'Seedance 1.5 Pro',
+    tagline: 'ByteDance · son natif, jusqu’en 1080p',
+    textEndpoint: 'fal-ai/bytedance/seedance/v1.5/pro/text-to-video',
+    imageEndpoint: 'fal-ai/bytedance/seedance/v1.5/pro/image-to-video',
+    durations: [5, 8, 10],
+    ratios: ['16:9', '9:16', '1:1', '4:3', '3:4'],
+    resolutions: ['720p', '1080p'],
+    costPerSecond: 6,
+    resolutionMultipliers: [1, 2],
+    isNew: true,
+  },
+  {
+    id: 'kling-2-5-turbo',
+    name: 'Kling 2.5 Turbo Pro',
+    tagline: 'Kuaishou · mouvements fluides',
+    textEndpoint: 'fal-ai/kling-video/v2.5-turbo/pro/text-to-video',
+    imageEndpoint: 'fal-ai/kling-video/v2.5-turbo/pro/image-to-video',
+    durations: [5, 10],
+    ratios: ['16:9', '9:16', '1:1'],
+    resolutions: ['1080p'],
+    costPerSecond: 8,
+    resolutionMultipliers: [1],
+  },
+  {
+    id: 'hailuo-02',
+    name: 'Hailuo 02',
+    tagline: 'MiniMax · physique réaliste, 768p',
+    textEndpoint: 'fal-ai/minimax/hailuo-02/standard/text-to-video',
+    imageEndpoint: 'fal-ai/minimax/hailuo-02/standard/image-to-video',
+    durations: [6, 10],
+    ratios: ['16:9'],
+    resolutions: ['768p'],
+    costPerSecond: 5,
+    resolutionMultipliers: [1],
+  },
 ]
 
-export const VIDEO_DURATIONS = [5, 10] as const
-export type VideoDuration = (typeof VIDEO_DURATIONS)[number]
+export const CAMERA_PRESETS: { label: string; prompt: string }[] = [
+  { label: 'Libre', prompt: '' },
+  { label: 'Statique', prompt: 'static locked-off camera' },
+  { label: 'Travelling avant', prompt: 'slow dolly-in camera movement' },
+  { label: 'Orbite 360°', prompt: 'camera orbits 360 degrees around the subject' },
+  { label: 'Grue montante', prompt: 'crane shot rising upward' },
+  { label: 'Zoom dramatique', prompt: 'dramatic fast zoom in' },
+  { label: 'Caméra épaule', prompt: 'handheld camera, subtle shake' },
+  { label: 'Plongée drone', prompt: 'aerial drone shot descending' },
+]
 
-export const VIDEO_RESOLUTIONS = [
-  { id: '720p', multiplier: 1 },
-  { id: '1080p', multiplier: 1.5 },
-] as const
-export type VideoResolution = (typeof VIDEO_RESOLUTIONS)[number]['id']
-
-export function videoCost(modelId: string, duration: VideoDuration, resolution: VideoResolution): number {
-  const model = VIDEO_MODELS.find((m) => m.id === modelId) ?? VIDEO_MODELS[0]
-  const mult = VIDEO_RESOLUTIONS.find((r) => r.id === resolution)?.multiplier ?? 1
-  return Math.round(model.costPerSecond * duration * mult)
+export const REFRAME = {
+  endpoint: 'fal-ai/ltx-2.3/reframe',
+  name: 'LTX 2.3 Reframe',
+  cost: 30,
+  ratios: ['9:16', '16:9', '1:1', '4:5', '5:4'] as const,
 }
 
-export const CAMERA_PRESETS = [
-  'Statique',
-  'Travelling avant',
-  'Orbite 360°',
-  'Grue montante',
-  'Zoom dramatique',
-  'Caméra épaule',
-  'Plongée drone',
-  'Dolly zoom',
+/* ---------------- Audio ---------------- */
+
+export const TTS = {
+  endpoint: 'fal-ai/elevenlabs/tts/multilingual-v2',
+  name: 'ElevenLabs Multilingual v2',
+  voices: ['Rachel', 'Aria', 'Sarah', 'Laura', 'Charlotte', 'Roger', 'George', 'Charlie', 'Brian', 'Daniel'],
+  maxChars: 2000,
+}
+export const ttsCost = (text: string) => Math.max(2, Math.ceil(text.trim().length / 200))
+
+export const MUSIC = { endpoint: 'fal-ai/lyria2', name: 'Lyria 2 (Google)', cost: 6 }
+export const SFX = { endpoint: 'fal-ai/elevenlabs/sound-effects/v2', name: 'ElevenLabs SFX v2', cost: 2, minSeconds: 1, maxSeconds: 22 }
+
+/* ---------------- Requests and pricing ---------------- */
+
+/** Everything a generation request can carry. Validated on the server. */
+export type GenerationInput =
+  | { tool: 'image'; prompt: string; modelId: string; ratio: Ratio; resolution: ImageResolution; count: number; references: string[] }
+  | { tool: 'edit'; prompt: string; ratio: Ratio; count: number; references: string[] }
+  | { tool: 'inpaint'; prompt: string; image: string; mask: string }
+  | { tool: 'upscale'; image: string; factor: 2 | 4; prompt: string }
+  | { tool: 'relight'; image: string; prompt: string }
+  | { tool: 'remove-bg'; image: string }
+  | { tool: 'video'; prompt: string; modelId: string; ratio: Ratio; duration: number; resolution: string; camera: string; image: string | null }
+  | { tool: 'reframe'; video: string; ratio: (typeof REFRAME.ratios)[number] }
+  | { tool: 'tts'; text: string; voice: string }
+  | { tool: 'music'; prompt: string }
+  | { tool: 'sfx'; prompt: string; duration: number }
+
+export type ToolId = GenerationInput['tool']
+
+export const TOOL_KIND: Record<ToolId, JobKind> = {
+  image: 'image',
+  edit: 'image',
+  inpaint: 'image',
+  upscale: 'image',
+  relight: 'image',
+  'remove-bg': 'image',
+  video: 'video',
+  reframe: 'video',
+  tts: 'audio',
+  music: 'audio',
+  sfx: 'audio',
+}
+
+export function quote(input: GenerationInput): number {
+  switch (input.tool) {
+    case 'image': {
+      const model = IMAGE_MODELS.find((m) => m.id === input.modelId) ?? IMAGE_MODELS[0]
+      return Math.ceil(model.costPerImage * RESOLUTION_MULTIPLIER[input.resolution]) * input.count
+    }
+    case 'edit':
+      return IMAGE_EDIT.costPerImage * input.count
+    case 'inpaint':
+      return IMAGE_TOOLS.inpaint.cost
+    case 'upscale':
+      return IMAGE_TOOLS.upscale.cost[input.factor]
+    case 'relight':
+      return IMAGE_TOOLS.relight.cost
+    case 'remove-bg':
+      return IMAGE_TOOLS.removeBg.cost
+    case 'video': {
+      const model = VIDEO_MODELS.find((m) => m.id === input.modelId) ?? VIDEO_MODELS[0]
+      const mult = model.resolutionMultipliers[Math.max(0, model.resolutions.indexOf(input.resolution))] ?? 1
+      return Math.ceil(model.costPerSecond * input.duration * mult)
+    }
+    case 'reframe':
+      return REFRAME.cost
+    case 'tts':
+      return ttsCost(input.text)
+    case 'music':
+      return MUSIC.cost
+    case 'sfx':
+      return SFX.cost
+  }
+}
+
+/* ---------------- Plans and credit packs ---------------- */
+
+export const SIGNUP_CREDITS = 30
+
+export const CREDIT_PACKS = [
+  { id: 'pack-200', credits: 200, priceCents: 500 },
+  { id: 'pack-1000', credits: 1000, priceCents: 2000 },
+  { id: 'pack-3000', credits: 3000, priceCents: 5000 },
 ] as const
-export type CameraPreset = (typeof CAMERA_PRESETS)[number]
+
+export const PLANS = [
+  { id: 'creator', name: 'Créateur', monthlyCents: 1900, credits: 1000, features: ['Tous les modèles image, vidéo et audio', 'Outils : upscale, relight, inpaint, détourage', '1 000 crédits par mois', 'Accès MCP'] },
+  { id: 'studio', name: 'Studio', monthlyCents: 5900, credits: 3500, features: ['Tout Créateur', '3 500 crédits par mois', 'Générations prioritaires', 'Support par e-mail'] },
+] as const
+
+export type PlanId = (typeof PLANS)[number]['id']
+export const YEARLY_DISCOUNT = 0.3
+
+export const formatEuros = (cents: number) =>
+  (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: cents % 100 ? 2 : 0 })
+
+/* ---------------- Studios (content for the studios page) ---------------- */
 
 export const STUDIOS = [
   { slug: 'pub', name: 'Studio Pub', desc: 'Déclinez une campagne en formats sociaux à partir d’une fiche produit.', seed: 'studio-pub' },

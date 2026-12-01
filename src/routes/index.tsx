@@ -1,5 +1,5 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { ArrowRight, AudioLines, Bot, Cpu, Crop, Film, ImageIcon, Maximize2, Sparkles, Sun, Trophy } from 'lucide-react'
+import { ArrowRight, AudioLines, Bot, Crop, Film, ImageIcon, Maximize2, Scissors, Sparkles, Sun, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { AppLink } from '~/components/AppLink'
 import { Art } from '~/components/Art'
@@ -21,8 +21,8 @@ const TOOLS = [
 const DROPS = [
   ...IMAGE_MODELS.filter((m) => m.isNew).map((m) => ({ name: m.name, kind: 'Image', desc: m.tagline, href: '/ai/image' })),
   ...VIDEO_MODELS.filter((m) => m.isNew).map((m) => ({ name: m.name, kind: 'Vidéo', desc: m.tagline, href: '/ai/video' })),
-  { name: 'Voix Studio', kind: 'Audio', desc: 'Clonage de voix en 30 secondes', href: '/audio' },
-  { name: 'GPU à la demande', kind: 'Calcul', desc: 'Une machine cloud pour vos modèles', href: '/gpu' },
+  { name: 'Voix off', kind: 'Audio', desc: 'ElevenLabs Multilingual v2, plus de 25 langues', href: '/audio' },
+  { name: 'Détourage', kind: 'Outil', desc: 'Un PNG transparent en un clic', href: '/image/remove-bg' },
 ]
 
 function SectionTitle({ eyebrow, title, action }: { eyebrow: string; title: string; action?: { label: string; href: string } }) {
@@ -53,7 +53,7 @@ function Home() {
         <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/50 to-transparent" />
         <div className="relative flex min-h-[480px] flex-col justify-end p-6 md:min-h-[560px] md:p-12">
           <span className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3 py-1 text-xs backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" /> Nouveau : Prism Cinema et Drift 2
+            <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" /> Nouveau : Nano Banana 2 et Seedance 1.5 Pro
           </span>
           <h1 className="max-w-4xl font-display text-4xl font-semibold uppercase leading-[0.95] tracking-tight md:text-7xl">
             Imaginez.
@@ -147,12 +147,12 @@ function Home() {
           <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.2em] text-violet">
             <Bot className="h-4 w-4" aria-hidden="true" /> Agents
           </p>
-          <h2 className="mt-3 font-display text-3xl font-semibold uppercase tracking-tight md:text-4xl">Pilotez Prismora depuis votre assistant</h2>
+          <h2 className="mt-3 font-display text-3xl font-semibold uppercase tracking-tight md:text-4xl">Bientôt : Prismora dans votre assistant</h2>
           <p className="mt-4 text-muted">
-            Notre serveur MCP expose la génération d’images, de vidéos et d’audio à n’importe quel assistant compatible. Demandez un storyboard, un jeu ou un clip : l’agent enchaîne les outils pour vous.
+            Un serveur MCP est en préparation pour exposer la génération d’images, de vidéos et d’audio à n’importe quel assistant compatible. Demandez un storyboard ou un clip : l’agent enchaînera les outils pour vous.
           </p>
           <Link to="/mcp" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 font-medium text-ink-950 hover:bg-white/90">
-            Connecter un assistant <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            En savoir plus <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
         <pre className="overflow-x-auto rounded-2xl border border-white/8 bg-ink-950 p-5 text-[13px] leading-relaxed text-fg/85">
@@ -174,24 +174,24 @@ function Home() {
         </pre>
       </section>
 
-      {/* Contest + GPU */}
+      {/* Featured tools */}
       <section className="mt-20 grid gap-3 md:grid-cols-2">
-        <AppLink href="/contests" className="group relative min-h-72 overflow-hidden rounded-3xl border border-white/6">
+        <AppLink href="/image/character" className="group relative min-h-72 overflow-hidden rounded-3xl border border-white/6">
           <Art seed="contest-banner-3" animated className="absolute inset-0 h-full w-full" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-black/10" />
           <div className="relative flex h-full flex-col justify-end p-6">
-            <Trophy className="h-6 w-6 text-accent" aria-hidden="true" />
-            <h2 className="mt-3 font-display text-2xl font-semibold uppercase">Concours créateurs</h2>
-            <p className="mt-1 max-w-sm text-sm text-fg/75">Thème du mois : « Villes invisibles ». Votes de la communauté, jury, prix en crédits.</p>
+            <UserRound className="h-6 w-6 text-accent" aria-hidden="true" />
+            <h2 className="mt-3 font-display text-2xl font-semibold uppercase">Personnage cohérent</h2>
+            <p className="mt-1 max-w-sm text-sm text-fg/75">Quelques photos d’une personne suffisent pour la placer dans n’importe quelle scène, avec le même visage.</p>
           </div>
         </AppLink>
-        <AppLink href="/gpu" className="group relative min-h-72 overflow-hidden rounded-3xl border border-white/6">
+        <AppLink href="/image/inpaint" className="group relative min-h-72 overflow-hidden rounded-3xl border border-white/6">
           <Art seed="gpu-cloud-9" animated className="absolute inset-0 h-full w-full" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-black/10" />
           <div className="relative flex h-full flex-col justify-end p-6">
-            <Cpu className="h-6 w-6 text-violet" aria-hidden="true" />
-            <h2 className="mt-3 font-display text-2xl font-semibold uppercase">GPU dans le cloud</h2>
-            <p className="mt-1 max-w-sm text-sm text-fg/75">Louez une machine à la minute pour entraîner un style ou faire tourner vos propres modèles.</p>
+            <Scissors className="h-6 w-6 text-violet" aria-hidden="true" />
+            <h2 className="mt-3 font-display text-2xl font-semibold uppercase">Inpaint au pinceau</h2>
+            <p className="mt-1 max-w-sm text-sm text-fg/75">Peignez une zone, décrivez ce qui doit y apparaître : le reste de l’image ne bouge pas.</p>
           </div>
         </AppLink>
       </section>

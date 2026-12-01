@@ -3,10 +3,12 @@ import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from '@
 import type { ReactNode } from 'react'
 import { Footer } from '~/components/Footer'
 import { Nav } from '~/components/Nav'
-import { CreditsProvider } from '~/lib/credits'
+import { getAccount } from '~/server/functions'
 import appCss from '~/styles.css?url'
 
 export const Route = createRootRoute({
+  // Session + balance, available to every route through context; router.invalidate() reloads it.
+  beforeLoad: async () => ({ account: await getAccount() }),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -43,7 +45,7 @@ function RootLayout() {
   // Generation pages are full-height workspaces and skip the footer.
   const isWorkspace = useRouterState({ select: (s) => s.location.pathname.startsWith('/ai/') })
   return (
-    <CreditsProvider>
+    <>
       <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-ink-950">
         Aller au contenu
       </a>
@@ -52,6 +54,6 @@ function RootLayout() {
         <Outlet />
       </main>
       {!isWorkspace && <Footer />}
-    </CreditsProvider>
+    </>
   )
 }

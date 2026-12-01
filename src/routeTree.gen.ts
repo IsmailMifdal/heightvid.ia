@@ -11,12 +11,23 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as AudioRouteImport } from './routes/audio'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as StudiosRouteImport } from './routes/studios'
+import { Route as UpscaleRouteImport } from './routes/upscale'
 import { Route as AiImageRouteImport } from './routes/ai/image'
-import { Route as AiVideoRouteImport } from './routes/ai/video'
 import { Route as ApiServerTimeRouteImport } from './routes/api/server-time'
+import { Route as AppsRelightRouteImport } from './routes/apps/relight'
+import { Route as ImageCharacterRouteImport } from './routes/image/character'
+import { Route as ImageEditRouteImport } from './routes/image/edit'
+import { Route as ImageInpaintRouteImport } from './routes/image/inpaint'
+import { Route as ImageRemoveBgRouteImport } from './routes/image/remove-bg'
+import { Route as AiVideoIndexRouteImport } from './routes/ai/video/index'
+import { Route as AiVideoReframeRouteImport } from './routes/ai/video/reframe'
+import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -26,6 +37,21 @@ const IndexRoute = IndexRouteImport.update({
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AudioRoute = AudioRouteImport.update({
+  id: '/audio',
+  path: '/audio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -43,14 +69,14 @@ const StudiosRoute = StudiosRouteImport.update({
   path: '/studios',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UpscaleRoute = UpscaleRouteImport.update({
+  id: '/upscale',
+  path: '/upscale',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AiImageRoute = AiImageRouteImport.update({
   id: '/ai/image',
   path: '/ai/image',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AiVideoRoute = AiVideoRouteImport.update({
-  id: '/ai/video',
-  path: '/ai/video',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiServerTimeRoute = ApiServerTimeRouteImport.update({
@@ -58,80 +84,197 @@ const ApiServerTimeRoute = ApiServerTimeRouteImport.update({
   path: '/api/server-time',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppsRelightRoute = AppsRelightRouteImport.update({
+  id: '/apps/relight',
+  path: '/apps/relight',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageCharacterRoute = ImageCharacterRouteImport.update({
+  id: '/image/character',
+  path: '/image/character',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageEditRoute = ImageEditRouteImport.update({
+  id: '/image/edit',
+  path: '/image/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageInpaintRoute = ImageInpaintRouteImport.update({
+  id: '/image/inpaint',
+  path: '/image/inpaint',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageRemoveBgRoute = ImageRemoveBgRouteImport.update({
+  id: '/image/remove-bg',
+  path: '/image/remove-bg',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiVideoIndexRoute = AiVideoIndexRouteImport.update({
+  id: '/ai/video/',
+  path: '/ai/video/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiVideoReframeRoute = AiVideoReframeRouteImport.update({
+  id: '/ai/video/reframe',
+  path: '/ai/video/reframe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
+  id: '/api/stripe/webhook',
+  path: '/api/stripe/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/account': typeof AccountRoute
+  '/audio': typeof AudioRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/pricing': typeof PricingRoute
   '/studios': typeof StudiosRoute
+  '/upscale': typeof UpscaleRoute
   '/ai/image': typeof AiImageRoute
-  '/ai/video': typeof AiVideoRoute
   '/api/server-time': typeof ApiServerTimeRoute
+  '/apps/relight': typeof AppsRelightRoute
+  '/image/character': typeof ImageCharacterRoute
+  '/image/edit': typeof ImageEditRoute
+  '/image/inpaint': typeof ImageInpaintRoute
+  '/image/remove-bg': typeof ImageRemoveBgRoute
+  '/ai/video/reframe': typeof AiVideoReframeRoute
+  '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/ai/video/': typeof AiVideoIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/account': typeof AccountRoute
+  '/audio': typeof AudioRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/pricing': typeof PricingRoute
   '/studios': typeof StudiosRoute
+  '/upscale': typeof UpscaleRoute
   '/ai/image': typeof AiImageRoute
-  '/ai/video': typeof AiVideoRoute
   '/api/server-time': typeof ApiServerTimeRoute
+  '/apps/relight': typeof AppsRelightRoute
+  '/image/character': typeof ImageCharacterRoute
+  '/image/edit': typeof ImageEditRoute
+  '/image/inpaint': typeof ImageInpaintRoute
+  '/image/remove-bg': typeof ImageRemoveBgRoute
+  '/ai/video/reframe': typeof AiVideoReframeRoute
+  '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/ai/video': typeof AiVideoIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/account': typeof AccountRoute
+  '/audio': typeof AudioRoute
+  '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/pricing': typeof PricingRoute
   '/studios': typeof StudiosRoute
+  '/upscale': typeof UpscaleRoute
   '/ai/image': typeof AiImageRoute
-  '/ai/video': typeof AiVideoRoute
   '/api/server-time': typeof ApiServerTimeRoute
+  '/apps/relight': typeof AppsRelightRoute
+  '/image/character': typeof ImageCharacterRoute
+  '/image/edit': typeof ImageEditRoute
+  '/image/inpaint': typeof ImageInpaintRoute
+  '/image/remove-bg': typeof ImageRemoveBgRoute
+  '/ai/video/reframe': typeof AiVideoReframeRoute
+  '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/ai/video/': typeof AiVideoIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/$'
+    | '/account'
+    | '/audio'
+    | '/login'
     | '/mcp'
     | '/pricing'
     | '/studios'
+    | '/upscale'
     | '/ai/image'
-    | '/ai/video'
     | '/api/server-time'
+    | '/apps/relight'
+    | '/image/character'
+    | '/image/edit'
+    | '/image/inpaint'
+    | '/image/remove-bg'
+    | '/ai/video/reframe'
+    | '/api/stripe/webhook'
+    | '/ai/video/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/$'
+    | '/account'
+    | '/audio'
+    | '/login'
     | '/mcp'
     | '/pricing'
     | '/studios'
+    | '/upscale'
     | '/ai/image'
-    | '/ai/video'
     | '/api/server-time'
+    | '/apps/relight'
+    | '/image/character'
+    | '/image/edit'
+    | '/image/inpaint'
+    | '/image/remove-bg'
+    | '/ai/video/reframe'
+    | '/api/stripe/webhook'
+    | '/ai/video'
   id:
     | '__root__'
     | '/'
     | '/$'
+    | '/account'
+    | '/audio'
+    | '/login'
     | '/mcp'
     | '/pricing'
     | '/studios'
+    | '/upscale'
     | '/ai/image'
-    | '/ai/video'
     | '/api/server-time'
+    | '/apps/relight'
+    | '/image/character'
+    | '/image/edit'
+    | '/image/inpaint'
+    | '/image/remove-bg'
+    | '/ai/video/reframe'
+    | '/api/stripe/webhook'
+    | '/ai/video/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
+  AccountRoute: typeof AccountRoute
+  AudioRoute: typeof AudioRoute
+  LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   PricingRoute: typeof PricingRoute
   StudiosRoute: typeof StudiosRoute
+  UpscaleRoute: typeof UpscaleRoute
   AiImageRoute: typeof AiImageRoute
-  AiVideoRoute: typeof AiVideoRoute
   ApiServerTimeRoute: typeof ApiServerTimeRoute
+  AppsRelightRoute: typeof AppsRelightRoute
+  ImageCharacterRoute: typeof ImageCharacterRoute
+  ImageEditRoute: typeof ImageEditRoute
+  ImageInpaintRoute: typeof ImageInpaintRoute
+  ImageRemoveBgRoute: typeof ImageRemoveBgRoute
+  AiVideoReframeRoute: typeof AiVideoReframeRoute
+  ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
+  AiVideoIndexRoute: typeof AiVideoIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -148,6 +291,27 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/audio': {
+      id: '/audio'
+      path: '/audio'
+      fullPath: '/audio'
+      preLoaderRoute: typeof AudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -171,18 +335,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudiosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/upscale': {
+      id: '/upscale'
+      path: '/upscale'
+      fullPath: '/upscale'
+      preLoaderRoute: typeof UpscaleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ai/image': {
       id: '/ai/image'
       path: '/ai/image'
       fullPath: '/ai/image'
       preLoaderRoute: typeof AiImageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ai/video': {
-      id: '/ai/video'
-      path: '/ai/video'
-      fullPath: '/ai/video'
-      preLoaderRoute: typeof AiVideoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/server-time': {
@@ -192,18 +356,85 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiServerTimeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/apps/relight': {
+      id: '/apps/relight'
+      path: '/apps/relight'
+      fullPath: '/apps/relight'
+      preLoaderRoute: typeof AppsRelightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image/character': {
+      id: '/image/character'
+      path: '/image/character'
+      fullPath: '/image/character'
+      preLoaderRoute: typeof ImageCharacterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image/edit': {
+      id: '/image/edit'
+      path: '/image/edit'
+      fullPath: '/image/edit'
+      preLoaderRoute: typeof ImageEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image/inpaint': {
+      id: '/image/inpaint'
+      path: '/image/inpaint'
+      fullPath: '/image/inpaint'
+      preLoaderRoute: typeof ImageInpaintRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image/remove-bg': {
+      id: '/image/remove-bg'
+      path: '/image/remove-bg'
+      fullPath: '/image/remove-bg'
+      preLoaderRoute: typeof ImageRemoveBgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai/video/': {
+      id: '/ai/video/'
+      path: '/ai/video'
+      fullPath: '/ai/video/'
+      preLoaderRoute: typeof AiVideoIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai/video/reframe': {
+      id: '/ai/video/reframe'
+      path: '/ai/video/reframe'
+      fullPath: '/ai/video/reframe'
+      preLoaderRoute: typeof AiVideoReframeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/stripe/webhook': {
+      id: '/api/stripe/webhook'
+      path: '/api/stripe/webhook'
+      fullPath: '/api/stripe/webhook'
+      preLoaderRoute: typeof ApiStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
+  AccountRoute: AccountRoute,
+  AudioRoute: AudioRoute,
+  LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   PricingRoute: PricingRoute,
   StudiosRoute: StudiosRoute,
+  UpscaleRoute: UpscaleRoute,
   AiImageRoute: AiImageRoute,
-  AiVideoRoute: AiVideoRoute,
   ApiServerTimeRoute: ApiServerTimeRoute,
+  AppsRelightRoute: AppsRelightRoute,
+  ImageCharacterRoute: ImageCharacterRoute,
+  ImageEditRoute: ImageEditRoute,
+  ImageInpaintRoute: ImageInpaintRoute,
+  ImageRemoveBgRoute: ImageRemoveBgRoute,
+  AiVideoReframeRoute: AiVideoReframeRoute,
+  ApiStripeWebhookRoute: ApiStripeWebhookRoute,
+  AiVideoIndexRoute: AiVideoIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
