@@ -22,8 +22,19 @@ npm run dev        # http://localhost:3000
 ```
 
 ```bash
-npm run build && npm start   # build de production puis serveur
+npm run build && npm start   # build de production puis serveur Node (.output/)
 npm run typecheck
+```
+
+## Déploiement
+
+Le site est déployé sur Vercel (projet `heightvid-ia`) : https://heightvid-ia.vercel.app
+
+Le plugin [Nitro](https://nitro.build) (`vite.config.ts`) emballe le serveur selon l’hébergeur : sur Vercel il produit
+`.vercel/output` (fonction serveur + fichiers statiques), ailleurs un serveur Node autonome dans `.output/`.
+
+```bash
+npx vercel deploy --prod
 ```
 
 ## Pages
