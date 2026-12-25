@@ -10,7 +10,10 @@ command -v espeak-ng >/dev/null || missing+=(espeak-ng)
 ls /usr/lib/postgresql/*/bin/initdb >/dev/null 2>&1 || missing+=(postgresql)
 if [ ${#missing[@]} -gt 0 ]; then
   echo "→ Installation de : ${missing[*]}"
-  $SUDO apt-get update -qq
+  # Images often ship third-party repositories (Yarn in Codespaces) whose signature has expired.
+  # They make the whole update fail although the system's own lists were refreshed: carry on, and
+  # let the installation below fail if something is really missing.
+  $SUDO apt-get update -qq || echo "  (un dépôt tiers a été ignoré)"
   $SUDO apt-get install -y -qq "${missing[@]}" fonts-dejavu-core >/dev/null
 fi
 
