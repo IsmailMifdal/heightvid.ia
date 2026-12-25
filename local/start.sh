@@ -29,7 +29,7 @@ if [ -n "${CODESPACE_NAME:-}" ]; then
 fi
 export PUBLIC_URL="${PUBLIC_URL:-http://localhost:$PORT}" PORT SITE_PORT
 export FAL_KEY="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
-export PRISMORA_DATA="$DATA" HF_HOME="$DATA/models" HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_XET=1 HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
+export PRISMORA_DATA="$DATA" HF_HOME="$DATA/models" U2NET_HOME="$DATA/models/u2net" HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_XET=1 HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 
 pids=()
 stop() { trap - EXIT INT TERM; kill "${pids[@]}" 2>/dev/null || true; "${AS[@]}" "$PGBIN/pg_ctl" -D "$PGDATA" -m fast stop >/dev/null 2>&1 || true; }
