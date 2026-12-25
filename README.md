@@ -28,6 +28,27 @@ npm run build && npm start   # build de production puis serveur Node (.output/)
 npm run typecheck
 ```
 
+## Tester gratuitement, sans fal.ai
+
+Le dossier `local/` remplace fal.ai par de petits modèles ouverts de Hugging Face, sur un simple processeur.
+Rien n’est facturé par fal.ai et le site en ligne n’est pas touché.
+
+- **Dans le navigateur, sans rien installer** : [ouvrir dans GitHub Codespaces](https://codespaces.new/IsmailMifdal/heightvid.ia/tree/local-models).
+  Le site s’ouvre tout seul ; l’e-mail et le mot de passe de test s’affichent dans le terminal.
+- **Sur une machine Debian ou Ubuntu** (4 cœurs, 16 Go de mémoire, 25 Go libres, Node 22) : `bash local/start.sh`
+
+| Fonction | En mode local | Licence |
+| --- | --- | --- |
+| Images, retouche, relight | `stabilityai/sd-turbo` | Stability AI Community (usage commercial limité) |
+| Voix | `hexgrad/Kokoro-82M` | Apache 2.0 |
+| Sous-titres | `Systran/faster-whisper-small` | MIT |
+| Scripts | `Qwen/Qwen3-1.7B` | Apache 2.0 |
+| Détourage | `rembg` (u2net) | MIT pour l’outil |
+| Vidéos | mouvement de caméra sur une image (ffmpeg) | |
+| Musique, bruitages | sons de synthèse provisoires | |
+
+Ces moteurs servent à tester le parcours, pas à juger la qualité de fal.ai. `local/engines.py` choisit le moteur de chaque outil.
+
 ## Déploiement
 
 Le site est déployé sur Vercel (projet `heightvid-ia`) : https://heightvid-ia.vercel.app

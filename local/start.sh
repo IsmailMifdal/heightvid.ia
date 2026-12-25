@@ -3,6 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"; DATA="$ROOT/.local-data"; PORT="${PORT:-8000}"; SITE_PORT="${SITE_PORT:-3000}"; PG_PORT="${PG_PORT:-5455}"
+if curl -sf -o /dev/null "http://127.0.0.1:$PORT/login"; then
+  echo "Prismora tourne déjà (port $PORT). E-mail : test@prismora.local, mot de passe : $(sed -n 1p "$DATA/account.txt")"
+  exit 0
+fi
 [ -f "$DATA/venv/.ready" ] && [ -f .output/server/index.mjs ] || bash local/setup.sh
 mkdir -p "$DATA"
 

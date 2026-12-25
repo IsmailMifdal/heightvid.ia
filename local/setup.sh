@@ -32,7 +32,7 @@ if [ ! -f .local-data/venv/.ready ]; then
 fi
 
 if [ "${PRISMORA_FAKE:-}" != 1 ] && [ ! -f .local-data/models/.ready ]; then
-  echo "→ Téléchargement des modèles (environ 8 Go)"
+  echo "→ Téléchargement des modèles (environ 7 Go)"
   (cd local && PRISMORA_DATA="$PWD/../.local-data" HF_HOME="$PWD/../.local-data/models" HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_XET=1 HF_HUB_DISABLE_PROGRESS_BARS=1 ../.local-data/venv/bin/python download.py)
   touch .local-data/models/.ready
 fi
