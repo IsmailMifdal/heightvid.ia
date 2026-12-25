@@ -6,7 +6,7 @@ import { AuthError, createSession, currentUser, destroySession, hashPassword, re
 import { billingPortalUrl, confirmCheckout as confirm, createCheckoutSession } from './billing'
 import { debit, grant } from './credits'
 import { db } from './db'
-import { FalError, falConfigured } from './fal'
+import { FalError, falConfigured, localModels } from './fal'
 import { InsufficientCreditsError, deleteJob as removeJob, listJobs as list, startJob, type JobDTO } from './jobs'
 import { writeScript, type Script } from './script'
 import { StripeError, stripeConfigured } from './stripe'
@@ -32,6 +32,8 @@ const origin = () => getRequestUrl().origin
 export interface Account {
   user: { id: string; email: string; name: string; credits: number; unlimited: boolean; plan: string; hasBilling: boolean } | null
   generationLive: boolean
+  /** Open models on this machine stand in for fal.ai (local/start.sh). */
+  localModels: boolean
   paymentsLive: boolean
 }
 
@@ -43,7 +45,7 @@ export const getAccount = createServerFn({ method: 'GET' }).handler(async (): Pr
   } catch (err) {
     console.error('getAccount', err) // database down: render the site logged-out rather than crash
   }
-  return { user, generationLive: falConfigured(), paymentsLive: stripeConfigured() }
+  return { user, generationLive: falConfigured(), localModels: localModels(), paymentsLive: stripeConfigured() }
 })
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/

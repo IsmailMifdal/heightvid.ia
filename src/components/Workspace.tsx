@@ -6,7 +6,18 @@ import type { JobDTO } from '~/lib/jobs'
 import { JobFeed } from './studio'
 
 export function DemoBanner() {
-  const { generationLive } = useAccount()
+  const { generationLive, localModels } = useAccount()
+  if (localModels) {
+    return (
+      <div className="mt-4 flex items-start gap-3 rounded-2xl border border-violet/30 bg-violet/10 p-4 text-sm">
+        <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-violet" aria-hidden="true" />
+        <p>
+          <strong className="font-semibold">Mode local gratuit.</strong>{' '}
+          <span className="text-fg/75">De petits modèles ouverts remplacent ceux affichés. Tout le site se teste, mais la qualité et la vitesse ne sont pas celles du site en ligne.</span>
+        </p>
+      </div>
+    )
+  }
   if (generationLive) return null
   return (
     <div className="mt-4 flex items-start gap-3 rounded-2xl border border-violet/30 bg-violet/10 p-4 text-sm">

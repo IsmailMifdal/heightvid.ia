@@ -1,0 +1,10 @@
+# Pinned together: newer torch or transformers releases break the others.
+torch==2.8.0
+diffusers==0.35.2
+transformers==4.56.2
+accelerate==1.10.1
+kokoro==0.9.4
+faster-whisper==1.2.0
+rembg[cpu]==2.0.67
+pillow
+numpy<2.3

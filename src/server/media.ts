@@ -18,12 +18,21 @@ export function isFalMediaUrl(value: string): boolean {
   }
 }
 
+/** Local mode: a result's public address may be private to its owner, so read it from the model server. */
+function localMedia(value: string): string | null {
+  const prefix = process.env.LOCAL_MEDIA_URL
+  if (!prefix || !value.startsWith(prefix)) return null
+  const name = value.slice(prefix.length)
+  return /^[0-9a-f]{32}\.[a-z0-9]+$/.test(name) ? `${process.env.FAL_REST_URL}/media/${name}` : null
+}
+
 async function readBytes(value: string): Promise<Uint8Array> {
   const data = /^data:[\w.+-]+\/[\w.+-]+;base64,(.+)$/s.exec(value)
   if (data) return new Uint8Array(Buffer.from(data[1], 'base64'))
-  if (!isFalMediaUrl(value)) throw new ValidationError('Ce fichier ne peut pas être analysé : importez-le depuis votre appareil.')
+  const local = localMedia(value)
+  if (!local && !isFalMediaUrl(value)) throw new ValidationError('Ce fichier ne peut pas être analysé : importez-le depuis votre appareil.')
 
-  const res = await fetch(value)
+  const res = await fetch(local ?? value)
   if (!res.ok || !res.body) throw new ValidationError('Fichier introuvable : importez-le depuis votre appareil.')
   const declared = Number(res.headers.get('content-length') ?? 0)
   if (declared > MAX_REMOTE_BYTES) throw new ValidationError('Fichier trop lourd pour être traité.')

@@ -6,3 +6,5 @@ dist
 .nitro
 .vercel
 .env*
+.local-data
+__pycache__

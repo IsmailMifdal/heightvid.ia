@@ -1,5 +1,5 @@
 import { SHORT, type ShortScene } from '~/lib/catalog'
-import { FalError, falConfigured, pollRaw, submit } from './fal'
+import { FalError, falConfigured, localModels, pollRaw, submit } from './fal'
 
 /** Text model used to write scripts, through fal's OpenRouter endpoint (same FAL_KEY). */
 const MODEL = 'google/gemini-3.1-flash-lite'
@@ -62,7 +62,8 @@ export async function writeScript(idea: string, count: number): Promise<Script> 
     temperature: 0.8,
     max_tokens: 2500,
   })
-  const deadline = Date.now() + TIMEOUT_MS
+  // A small model on a CPU needs far longer than the hosted one, all the more the first time.
+  const deadline = Date.now() + (localModels() ? 10 * 60_000 : TIMEOUT_MS)
   while (Date.now() < deadline) {
     const result = await pollRaw(statusUrl, responseUrl)
     if (result.state === 'failed') throw new FalError(result.error, result.status)

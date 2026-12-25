@@ -25,6 +25,7 @@ const QUEUE = () => process.env.FAL_QUEUE_URL ?? 'https://queue.fal.run'
 const REST = () => process.env.FAL_REST_URL ?? 'https://rest.fal.ai'
 
 export const falConfigured = () => Boolean(process.env.FAL_KEY)
+export const localModels = () => Boolean(process.env.LOCAL_MEDIA_URL)
 
 function headers(json = true): Record<string, string> {
   return {

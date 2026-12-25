@@ -4,3 +4,6 @@ dist
 .env*
 node_modules
 src/**/__fixtures__
+.local-data
+.devcontainer
+local
