@@ -8,6 +8,7 @@ Models are downloaded from Hugging Face on first use:
   scripts    Qwen/Qwen3-1.7B
 Music and sound effects are synthesised placeholders; clips are a camera move over the picture.
 """
+import difflib
 import gc
 import json
 import math
@@ -121,7 +122,8 @@ def _text2img():
     import torch
     from diffusers import AutoPipelineForText2Image
 
-    pipe = AutoPipelineForText2Image.from_pretrained(IMAGE_MODEL, torch_dtype=torch.float32, safety_checker=None)
+    # Half-precision files are half the download; a CPU then computes in full precision.
+    pipe = AutoPipelineForText2Image.from_pretrained(IMAGE_MODEL, variant="fp16", torch_dtype=torch.float32)
     pipe.set_progress_bar_config(disable=True)
     return pipe
 
@@ -184,6 +186,10 @@ def animate(image: Path, prompt: str, seconds: float, w: int, h: int) -> Path:
 RATE = 24000
 
 
+# What each generated voice file says: lets the subtitles use the exact text.
+SPOKEN: dict[str, str] = {}
+
+
 def write_wav(samples, rate=RATE) -> Path:
     import numpy as np
 
@@ -207,13 +213,17 @@ def speak(text: str, voice: str) -> Path:
         return write_wav(0.3 * np.sin(2 * np.pi * 180 * t) * (np.sin(2 * np.pi * 3 * t) > -0.3))
     from kokoro import KPipeline
 
+    if voice in ("german", "dutch", "arabic"):
+        raise EngineError("cette langue n’existe pas en mode local")
     # ElevenLabs speaker names have no local counterpart: they all read in French.
     lang, name = VOICES.get(voice, VOICES["french"])
     pipe = light(f"tts-{lang}", lambda: KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M"))
     chunks = [np.asarray(r.audio) for r in pipe(text, voice=name) if r.audio is not None]
     if not chunks:
         raise EngineError("la voix locale n’a rien produit")
-    return write_wav(np.concatenate(chunks))
+    path = write_wav(np.concatenate(chunks))
+    SPOKEN[path.name] = text
+    return path
 
 
 def music(prompt: str, seconds: float) -> Path:
@@ -273,6 +283,30 @@ def compose(tracks: list[dict], find) -> Path:
         maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "160k"]
     out = new_file("mp4")
     ffmpeg(*args, "-filter_complex", ";".join(graph), *maps, "-t", total, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out)
+    SPOKEN[out.name] = " ".join(SPOKEN[f.name] for f in (find(k["url"]) for k in sorted(sounds, key=lambda k: k["timestamp"])) if f.name in SPOKEN)
+    return out
+
+
+def correct(heard: list[tuple[float, float, str]], text: str) -> list[tuple[float, float, str]]:
+    """Keeps the timing that was heard and the words that were written."""
+    written = [w for w in text.split() if re.search(r"\w", w)]
+    if not written or not heard:
+        return heard
+    bare = lambda w: re.sub(r"\W", "", w).lower()  # noqa: E731
+    out = []
+    for tag, a, b, c, d in difflib.SequenceMatcher(None, [bare(w) for *_, w in heard], [bare(w) for w in written], autojunk=False).get_opcodes():
+        if tag == "delete":
+            continue
+        if tag == "insert":  # never heard: share the end of the previous word
+            start = out[-1][1] if out else heard[0][0]
+            end = heard[a][0] if a < len(heard) else start + 0.3 * (d - c)
+        else:
+            start, end = heard[a][0], heard[b - 1][1]
+        if b - a == d - c:
+            out += [(heard[a + i][0], heard[a + i][1], written[c + i]) for i in range(d - c)]
+        else:
+            step = max(end - start, 0.05) / (d - c)
+            out += [(start + i * step, start + (i + 1) * step, written[c + i]) for i in range(d - c)]
     return out
 
 
@@ -283,14 +317,21 @@ def words_of(path: Path, language: str) -> list[tuple[float, float, str]]:
 
     model = light("whisper", lambda: WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8"))
     segments, _ = model.transcribe(str(path), language=language[:2], word_timestamps=True, vad_filter=True)
-    return [(w.start, w.end, w.word.strip()) for s in segments for w in (s.words or [])]
+    words: list[tuple[float, float, str]] = []
+    for w in (w for s in segments for w in (s.words or [])):
+        if words and not w.word.startswith(" "):  # « l » + « 'éviter » is one word
+            start, _, text = words[-1]
+            words[-1] = (start, w.end, text + w.word)
+        else:
+            words.append((w.start, w.end, w.word.strip()))
+    return words
 
 
 COLORS = {"white": "FFFFFF", "black": "000000", "yellow": "00FFFF", "purple": "F755A8", "red": "0000FF", "green": "00FF00", "blue": "FF0000"}
 
 
 def subtitle(video: Path, p: dict) -> tuple[Path, list]:
-    words = words_of(video, p.get("language", "en"))
+    words = correct(words_of(video, p.get("language", "en")), SPOKEN.get(video.name, ""))
     out = new_file("mp4")
     if not words:
         ffmpeg("-i", video, "-c", "copy", out)
