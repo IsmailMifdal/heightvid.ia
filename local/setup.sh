@@ -2,6 +2,8 @@
 # Installs everything the local mode needs (Debian/Ubuntu, Codespaces). Safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. local/paths.sh
+echo "→ Place libre : projet $(free_mb .) Mo, /tmp $(free_mb /tmp) Mo. Modèles dans $MODELS"
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo"
 
 missing=()
@@ -19,7 +21,6 @@ fi
 
 if [ ! -f .local-data/venv/.ready ]; then
   echo "→ Installation des bibliothèques d'IA (plusieurs minutes)"
-  mkdir -p .local-data
   command -v uv >/dev/null || python3 -m pip install -q --user uv
   UV="$(command -v uv || echo "$HOME/.local/bin/uv")"
   "$UV" venv -q --clear --python "${PRISMORA_PYTHON:-3.11}" .local-data/venv
@@ -34,10 +35,10 @@ if [ ! -f .local-data/venv/.ready ]; then
   touch .local-data/venv/.ready
 fi
 
-if [ "${PRISMORA_FAKE:-}" != 1 ] && [ ! -f .local-data/models/.ready ]; then
+if [ "${PRISMORA_FAKE:-}" != 1 ] && [ ! -f "$MODELS/.ready" ]; then
   echo "→ Téléchargement des modèles (environ 7 Go)"
-  (cd local && PRISMORA_DATA="$PWD/../.local-data" HF_HOME="$PWD/../.local-data/models" U2NET_HOME="$PWD/../.local-data/models/u2net" HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_XET=1 HF_HUB_DISABLE_PROGRESS_BARS=1 ../.local-data/venv/bin/python download.py)
-  touch .local-data/models/.ready
+  (cd local && HF_HUB_DISABLE_PROGRESS_BARS=1 ../.local-data/venv/bin/python download.py)
+  touch "$MODELS/.ready"
 fi
 
 echo "→ Préparation du site"

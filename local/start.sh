@@ -7,8 +7,8 @@ if curl -sf -o /dev/null "http://127.0.0.1:$PORT/login"; then
   echo "Prismora tourne déjà (port $PORT). E-mail : test@prismora.local, mot de passe : $(sed -n 1p "$DATA/account.txt")"
   exit 0
 fi
-[ -f "$DATA/venv/.ready" ] && [ -f .output/server/index.mjs ] || bash local/setup.sh
-mkdir -p "$DATA"
+. local/paths.sh
+[ -f "$DATA/venv/.ready" ] && [ -f .output/server/index.mjs ] && { [ -f "$MODELS/.ready" ] || [ "${PRISMORA_FAKE:-}" = 1 ]; } || bash local/setup.sh
 
 # --- database (Postgres refuses to run as root)
 PGBIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
@@ -29,7 +29,7 @@ if [ -n "${CODESPACE_NAME:-}" ]; then
 fi
 export PUBLIC_URL="${PUBLIC_URL:-http://localhost:$PORT}" PORT SITE_PORT
 export FAL_KEY="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
-export PRISMORA_DATA="$DATA" HF_HOME="$DATA/models" U2NET_HOME="$DATA/models/u2net" HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_XET=1 HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
+export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
 
 pids=()
 stop() { trap - EXIT INT TERM; kill "${pids[@]}" 2>/dev/null || true; "${AS[@]}" "$PGBIN/pg_ctl" -D "$PGDATA" -m fast stop >/dev/null 2>&1 || true; }

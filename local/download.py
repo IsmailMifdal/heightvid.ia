@@ -1,4 +1,7 @@
 """Fetches the models one at a time, resuming when Hugging Face asks to slow down (HTTP 429)."""
+import errno
+import os
+import shutil
 import sys
 import time
 
@@ -12,6 +15,16 @@ def cutout() -> None:
     from rembg import new_session
 
     new_session()
+
+
+def disk_full(err: BaseException | None) -> bool:
+    while err:
+        if isinstance(err, OSError) and err.errno == errno.ENOSPC:
+            return True
+        err = err.__cause__ or err.__context__
+    return False
+
+
 
 WANTED: list[tuple] = [
     ("images", engines.IMAGE_MODEL, ["*.json", "*.txt", "*.model", "unet/diffusion_pytorch_model.fp16.safetensors", "vae/diffusion_pytorch_model.fp16.safetensors", "text_encoder/model.fp16.safetensors"]),
@@ -32,6 +45,9 @@ for label, repo, patterns in WANTED:
             print(f"  ✓ {label} ({repo}) en {time.time() - started:.0f} s", flush=True)
             break
         except Exception as err:  # noqa: BLE001 - network trouble of any kind: wait and resume
+            if disk_full(err):
+                where = os.environ["HF_HOME"]
+                sys.exit(f"Disque plein pendant « {label} » : {shutil.disk_usage(where).free // 10**6} Mo libres dans {where}. Libérez de la place, puis relancez : bash local/start.sh")
             wait = min(15 * (attempt + 1), 60)
             print(f"  … {label} : {type(err).__name__}, nouvel essai dans {wait} s", flush=True)
             time.sleep(wait)
