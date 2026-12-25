@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestUrl } from '@tanstack/react-start/server'
 import { SHORT, SIGNUP_CREDITS, type GenerationInput, type PlanId, type ToolId } from '~/lib/catalog'
-import { AuthError, createSession, currentUser, destroySession, hashPassword, requireUser, verifyPassword } from './auth'
+import { AuthError, createSession, currentUser, destroySession, hashPassword, redeemSuperuserCode, requireUser, verifyPassword } from './auth'
 import { billingPortalUrl, confirmCheckout as confirm, createCheckoutSession } from './billing'
 import { debit, grant } from './credits'
 import { db } from './db'
@@ -30,7 +30,7 @@ const origin = () => getRequestUrl().origin
 /* ---------------- Account ---------------- */
 
 export interface Account {
-  user: { id: string; email: string; name: string; credits: number; plan: string; hasBilling: boolean } | null
+  user: { id: string; email: string; name: string; credits: number; unlimited: boolean; plan: string; hasBilling: boolean } | null
   generationLive: boolean
   paymentsLive: boolean
 }
@@ -39,7 +39,7 @@ export const getAccount = createServerFn({ method: 'GET' }).handler(async (): Pr
   let user = null
   try {
     const u = await currentUser()
-    if (u) user = { id: u.id, email: u.email, name: u.name, credits: u.credits, plan: u.plan, hasBilling: Boolean(u.stripeCustomerId) }
+    if (u) user = { id: u.id, email: u.email, name: u.name, credits: u.credits, unlimited: u.unlimited, plan: u.plan, hasBilling: Boolean(u.stripeCustomerId) }
   } catch (err) {
     console.error('getAccount', err) // database down: render the site logged-out rather than crash
   }
@@ -93,6 +93,20 @@ export const logout = createServerFn({ method: 'POST' }).handler(async () => {
   return { ok: true as const }
 })
 
+export const activateSuperuser = createServerFn({ method: 'POST' })
+  .validator((d: { code: string }) => d)
+  .handler(async ({ data }): Promise<Result<null>> => {
+    try {
+      const user = await requireUser()
+      const outcome = await redeemSuperuserCode(user.id, String(data.code ?? '').slice(0, 200))
+      if (outcome === 'used') throw new ValidationError('Ce code a déjà été utilisé.')
+      if (outcome === 'invalid') throw new ValidationError('Code incorrect.')
+      return { ok: true, data: null }
+    } catch (err) {
+      return fail(err)
+    }
+  })
+
 export interface LedgerEntry {
   id: string
   delta: number
@@ -120,7 +134,7 @@ export const generate = createServerFn({ method: 'POST' })
     try {
       const user = await requireUser()
       const input = await prepareGeneration(data)
-      return { ok: true, data: await startJob(user.id, input) }
+      return { ok: true, data: await startJob(user, input) }
     } catch (err) {
       return fail(err)
     }
@@ -138,11 +152,12 @@ export const generateScript = createServerFn({ method: 'POST' })
       if (idea.length > SHORT.maxIdeaChars) throw new ValidationError(`Idée trop longue : ${SHORT.maxIdeaChars} caractères maximum.`)
       if (!Number.isInteger(count) || count < SHORT.minScenes || count > SHORT.maxScenes) throw new ValidationError('Nombre de scènes invalide.')
       const ref = randomUUID()
-      if ((await debit(user.id, SHORT.scriptCost, 'script', ref)) === null) throw new InsufficientCreditsError('Crédits insuffisants pour écrire le script.')
+      const cost = user.unlimited ? 0 : SHORT.scriptCost
+      if ((await debit(user.id, cost, 'script', ref)) === null) throw new InsufficientCreditsError('Crédits insuffisants pour écrire le script.')
       try {
         return { ok: true, data: await writeScript(idea, count) }
       } catch (err) {
-        await grant(user.id, SHORT.scriptCost, 'refund', ref)
+        await grant(user.id, cost, 'refund', ref)
         throw err
       }
     } catch (err) {

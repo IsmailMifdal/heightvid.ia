@@ -108,16 +108,18 @@ async function refreshShort(row: JobRow): Promise<JobRow> {
 
   const notes: string[] = []
   if (result.withoutMusic) {
-    const { music } = shortCost(pipeline.input)
-    await grant(job.user_id, music, 'refund', `${job.id}:music`)
-    notes.push(`La musique n’a pas pu être créée : ${music} crédits remboursés.`)
+    const music = job.cost > 0 ? shortCost(pipeline.input).music : 0
+    if (music > 0) await grant(job.user_id, music, 'refund', `${job.id}:music`)
+    notes.push(`La musique n’a pas pu être créée${music > 0 ? ` : ${music} crédits remboursés` : ''}.`)
   }
   if (result.withoutSubtitles) notes.push('Les sous-titres n’ont pas pu être ajoutés.')
   return finish(saved[0], { outputs: [{ type: 'video', url: result.url }], note: notes.join(' ') || undefined })
 }
 
-export async function startJob(userId: string, input: GenerationInput): Promise<JobDTO> {
-  const cost = quote(input)
+export async function startJob(user: { id: string; unlimited: boolean }, input: GenerationInput): Promise<JobDTO> {
+  const userId = user.id
+  // A super user's job costs 0, so a refund gives back 0 too.
+  const cost = user.unlimited ? 0 : quote(input)
   const kind = TOOL_KIND[input.tool]
   const jobId = randomUUID()
 

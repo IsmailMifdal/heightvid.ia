@@ -46,6 +46,9 @@ npx vercel deploy --prod
 | `DATABASE_URL` | Postgres (comptes, sessions, crédits, historique). Le schéma est créé automatiquement au premier appel. |
 | `FAL_KEY` | Clé API fal.ai. Sans elle : mode démo. |
 | `STRIPE_SECRET_KEY` | Clé secrète Stripe (`sk_test_…` pour tester, `sk_live_…` en production). Sans elle : paiement désactivé. |
+| `SUPERUSER_CODE` | Facultatif. Code à usage unique (20 caractères minimum) à saisir sur `/activation` pour rendre un compte illimité. Mort après usage : changez-le pour ajouter un autre super utilisateur. |
+
+Les générations d’un super utilisateur ne débitent aucun crédit, mais fal.ai les facture normalement.
 
 ### Stripe
 

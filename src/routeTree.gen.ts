@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as AccountRouteImport } from './routes/account'
+import { Route as ActivationRouteImport } from './routes/activation'
 import { Route as AudioRouteImport } from './routes/audio'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -43,6 +44,11 @@ const SplatRoute = SplatRouteImport.update({
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ActivationRoute = ActivationRouteImport.update({
+  id: '/activation',
+  path: '/activation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AudioRoute = AudioRouteImport.update({
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/account': typeof AccountRoute
+  '/activation': typeof ActivationRoute
   '/audio': typeof AudioRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/account': typeof AccountRoute
+  '/activation': typeof ActivationRoute
   '/audio': typeof AudioRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/account': typeof AccountRoute
+  '/activation': typeof ActivationRoute
   '/audio': typeof AudioRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/account'
+    | '/activation'
     | '/audio'
     | '/login'
     | '/mcp'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/account'
+    | '/activation'
     | '/audio'
     | '/login'
     | '/mcp'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/account'
+    | '/activation'
     | '/audio'
     | '/login'
     | '/mcp'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
   AccountRoute: typeof AccountRoute
+  ActivationRoute: typeof ActivationRoute
   AudioRoute: typeof AudioRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activation': {
+      id: '/activation'
+      path: '/activation'
+      fullPath: '/activation'
+      preLoaderRoute: typeof ActivationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/audio': {
@@ -439,6 +459,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   AccountRoute: AccountRoute,
+  ActivationRoute: ActivationRoute,
   AudioRoute: AudioRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,

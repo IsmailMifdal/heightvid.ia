@@ -67,7 +67,15 @@ do $$ begin
   if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'jobs' and column_name = 'lease_until') then
     alter table jobs add column if not exists pipeline jsonb, add column if not exists lease_until timestamptz;
   end if;
+  if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'users' and column_name = 'unlimited') then
+    alter table users add column if not exists unlimited boolean not null default false;
+  end if;
 end $$;
+create table if not exists used_codes (
+  code_hash text primary key,
+  user_id uuid references users(id) on delete set null,
+  used_at timestamptz not null default now()
+);
 create table if not exists credit_ledger (
   id bigserial primary key,
   user_id uuid not null references users(id) on delete cascade,

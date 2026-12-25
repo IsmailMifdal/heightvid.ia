@@ -140,7 +140,7 @@ export function Nav() {
                 title="Crédits disponibles"
               >
                 <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
-                <span aria-label={`${user.credits} crédits`}>{user.credits}</span>
+                <span aria-label={user.unlimited ? 'Crédits illimités' : `${user.credits} crédits`}>{user.unlimited ? '∞' : user.credits}</span>
               </Link>
               <Link
                 to="/account"

@@ -61,11 +61,15 @@ function AccountPage() {
           <h2 className="text-sm text-muted">Solde</h2>
           <p className="mt-2 flex items-center gap-2 font-display text-4xl font-semibold tabular-nums">
             <Sparkles className="h-6 w-6 text-accent" aria-hidden="true" />
-            {user.credits}
+            {user.unlimited ? 'Illimité' : user.credits}
           </p>
-          <Link to="/pricing" className="mt-4 inline-block rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-ink-950 hover:brightness-110">
-            Acheter des crédits
-          </Link>
+          {user.unlimited ? (
+            <p className="mt-4 text-sm text-muted">Compte super utilisateur : vos générations ne débitent aucun crédit. Elles restent facturées par fal.ai.</p>
+          ) : (
+            <Link to="/pricing" className="mt-4 inline-block rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-ink-950 hover:brightness-110">
+              Acheter des crédits
+            </Link>
+          )}
         </section>
         <section className="rounded-3xl border border-white/8 bg-ink-900 p-6">
           <h2 className="text-sm text-muted">Offre</h2>
@@ -107,7 +111,7 @@ function AccountPage() {
                   {REASONS[l.reason] ?? l.reason}
                   <span className="ml-2 text-xs text-muted">{new Date(l.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>
                 </span>
-                <span className={`tabular-nums ${l.delta > 0 ? 'text-emerald-400' : 'text-fg/80'}`}>{l.delta > 0 ? `+${l.delta}` : l.delta}</span>
+                <span className={`tabular-nums ${l.delta > 0 ? 'text-emerald-400' : 'text-fg/80'}`}>{l.delta > 0 ? `+${l.delta}` : l.delta === 0 ? 'offert' : l.delta}</span>
               </li>
             ))}
           </ul>

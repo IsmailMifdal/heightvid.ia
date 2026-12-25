@@ -150,7 +150,7 @@ function PricingPage() {
           </div>
           {user && (
             <p className="flex items-center gap-1.5 text-lg tabular-nums">
-              <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" /> Solde : {user.credits}
+              <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" /> Solde : {user.unlimited ? 'illimité' : user.credits}
             </p>
           )}
         </div>

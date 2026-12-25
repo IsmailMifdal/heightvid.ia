@@ -57,6 +57,8 @@ export interface SessionUser {
   email: string
   name: string
   credits: number
+  /** Super user: generations are not debited. */
+  unlimited: boolean
   plan: string
   stripeCustomerId: string | null
 }
@@ -65,13 +67,13 @@ export async function currentUser(): Promise<SessionUser | null> {
   const token = getCookie(COOKIE)
   if (!token) return null
   const sql = await db()
-  const rows = await sql<{ id: string; email: string; name: string; credits: number; plan: string; stripe_customer_id: string | null }[]>`
-    select u.id, u.email, u.name, u.credits, u.plan, u.stripe_customer_id
+  const rows = await sql<{ id: string; email: string; name: string; credits: number; unlimited: boolean; plan: string; stripe_customer_id: string | null }[]>`
+    select u.id, u.email, u.name, u.credits, u.unlimited, u.plan, u.stripe_customer_id
     from sessions s join users u on u.id = s.user_id
     where s.token_hash = ${sha256(token)} and s.expires_at > now()`
   const row = rows[0]
   if (!row) return null
-  return { id: row.id, email: row.email, name: row.name, credits: row.credits, plan: row.plan, stripeCustomerId: row.stripe_customer_id }
+  return { id: row.id, email: row.email, name: row.name, credits: row.credits, unlimited: row.unlimited, plan: row.plan, stripeCustomerId: row.stripe_customer_id }
 }
 
 export class AuthError extends Error {}
@@ -80,4 +82,23 @@ export async function requireUser(): Promise<SessionUser> {
   const user = await currentUser()
   if (!user) throw new AuthError('Connectez-vous pour continuer.')
   return user
+}
+
+/**
+ * Turns the account into a super user with the one-time code in SUPERUSER_CODE. The code works
+ * once, ever: it is worthless afterwards, and a new one has to be set to add another super user.
+ */
+export async function redeemSuperuserCode(userId: string, code: string): Promise<'ok' | 'invalid' | 'used'> {
+  const expected = process.env.SUPERUSER_CODE?.trim()
+  if (!expected || expected.length < 20) return 'invalid'
+  // Compare digests: same length whatever was typed, so the comparison leaks nothing.
+  const digest = sha256(expected)
+  if (!timingSafeEqual(Buffer.from(sha256(code.trim())), Buffer.from(digest))) return 'invalid'
+  const sql = await db()
+  return sql.begin(async (tx) => {
+    const claimed = await tx`insert into used_codes (code_hash, user_id) values (${digest}, ${userId}) on conflict do nothing returning code_hash`
+    if (claimed.length === 0) return 'used' as const
+    await tx`update users set unlimited = true where id = ${userId}`
+    return 'ok' as const
+  })
 }

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Check, ChevronDown, Download, Loader2, Minus, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageToDataUri, videoToDataUri } from '~/lib/files'
+import { useAccount } from '~/lib/account'
 import type { JobDTO } from '~/lib/jobs'
 import type { Output } from '~/server/fal'
 import { Art } from './Art'
@@ -148,6 +149,7 @@ export function Stepper({ label, value, min, max, onChange }: { label: string; v
 
 /** `cost` null = not known yet (e.g. waiting for a file's metadata). */
 export function GenerateButton({ cost, busy, label = 'Générer' }: { cost: number | null; busy?: boolean; label?: string }) {
+  const { user } = useAccount()
   return (
     <button
       type="submit"
@@ -158,7 +160,7 @@ export function GenerateButton({ cost, busy, label = 'Générer' }: { cost: numb
       {label}
       <span className="flex items-center gap-0.5 rounded-md bg-ink-950/15 px-1.5 py-0.5 text-sm tabular-nums">
         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-        {cost ?? '…'}
+        {user?.unlimited ? 0 : (cost ?? '…')}
         <span className="sr-only"> crédits</span>
       </span>
     </button>
@@ -328,13 +330,13 @@ export function JobFeed({ jobs, onReuse, onRemove }: { jobs: JobDTO[]; onReuse?:
                   </span>
                 ))}
                 <span className="px-1 py-0.5">
-                  {timeAgo(job.createdAt)} · {job.cost} crédits{job.provider === 'mock' ? ' · démo' : ''}
+                  {timeAgo(job.createdAt)} · {job.cost > 0 ? `${job.cost} crédits` : 'offert'}{job.provider === 'mock' ? ' · démo' : ''}
                 </span>
               </div>
             </header>
             {job.status === 'failed' ? (
               <p role="status" className="rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm text-accent-soft">
-                Échec : {job.error ?? 'erreur inconnue'}. Les {job.cost} crédits ont été remboursés.
+                Échec : {job.error ?? 'erreur inconnue'}.{job.cost > 0 && ` Les ${job.cost} crédits ont été remboursés.`}
               </p>
             ) : job.status === 'running' && job.short ? (
               <ShortTile job={job} short={job.short} />

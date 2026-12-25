@@ -64,7 +64,7 @@ function ShortsPage() {
   const { jobs, loading, submitting, submit, remove } = useJobs(['short'])
   const [idea, setIdea] = useState('')
   // Two scenes fit in the welcome credits, script included.
-  const [count, setCount] = useState(user && user.credits > 40 ? 3 : 2)
+  const [count, setCount] = useState(user && (user.unlimited || user.credits > 40) ? 3 : 2)
   const [writing, setWriting] = useState(false)
   const [ideaError, setIdeaError] = useState<ComposerError | null>(null)
   const [draft, setDraft] = useState<ShortInput>(DEFAULTS)
@@ -160,7 +160,7 @@ function ShortsPage() {
             {writing ? 'Écriture…' : 'Écrire le script'}
             <span className="flex items-center gap-0.5 text-sm font-normal tabular-nums">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {SHORT.scriptCost}
+              {user?.unlimited ? 0 : SHORT.scriptCost}
               <span className="sr-only"> crédit</span>
             </span>
           </button>
@@ -254,7 +254,7 @@ function ShortsPage() {
               ))}
             </dl>
             <GenerateButton cost={cost} busy={submitting} label="Créer le short" />
-            {error ? <ErrorLine error={error} /> : user && user.credits < cost && <ErrorLine error={{ message: `Il vous manque ${cost - user.credits} crédits.${draft.scenes.length > SHORT.minScenes ? ' Avec moins de scènes, le short coûte moins cher.' : ''}`, code: 'credits' }} />}
+            {error ? <ErrorLine error={error} /> : user && !user.unlimited && user.credits < cost && <ErrorLine error={{ message: `Il vous manque ${cost - user.credits} crédits.${draft.scenes.length > SHORT.minScenes ? ' Avec moins de scènes, le short coûte moins cher.' : ''}`, code: 'credits' }} />}
           </section>
         </form>
       )}
