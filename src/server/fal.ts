@@ -4,10 +4,12 @@ import {
   IMAGE_MODELS,
   IMAGE_SIZE_BY_RATIO,
   IMAGE_TOOLS,
-  MUSIC,
+  MUSIC_ENGINES,
+  MUSIC_SECONDS,
   REFRAME,
   SFX,
-  TTS,
+  TTS_ENGINES,
+  UPSCALERS,
   VIDEO_MODELS,
   type GenerationInput,
 } from '~/lib/catalog'
@@ -117,13 +119,14 @@ export async function buildFalRequest(input: GenerationInput, uploadToFal: (valu
     }
     case 'upscale': {
       const image_url = await uploadToFal(input.image)
+      const engine = UPSCALERS.find((e) => e.id === input.engine) ?? UPSCALERS[0]
       const payload: Record<string, unknown> = { image_url, upscale_factor: input.factor }
-      if (input.prompt) payload.prompt = input.prompt
-      return { endpoint: IMAGE_TOOLS.upscale.endpoint, modelName: IMAGE_TOOLS.upscale.name, payload, count: 1, ratio: null, tags: [`×${input.factor}`, `${input.width * input.factor}×${input.height * input.factor}`], prompt: input.prompt || 'Upscale' }
+      if (engine.usesPrompt && input.prompt) payload.prompt = input.prompt
+      return { endpoint: engine.endpoint, modelName: engine.name, payload, count: 1, ratio: null, tags: [`×${input.factor}`, `${input.width * input.factor}×${input.height * input.factor}`], prompt: input.prompt || 'Upscale' }
     }
     case 'relight': {
       const image_url = await uploadToFal(input.image)
-      return { endpoint: IMAGE_TOOLS.relight.endpoint, modelName: IMAGE_TOOLS.relight.name, payload: { image_url, prompt: input.prompt }, count: 1, ratio: null, tags: ['Relight'], prompt: input.prompt }
+      return { endpoint: IMAGE_TOOLS.relight.endpoint, modelName: IMAGE_TOOLS.relight.name, payload: { image_url, prompt: input.prompt }, count: 1, ratio: null, tags: ['Relight', `${input.width}×${input.height}`], prompt: input.prompt }
     }
     case 'remove-bg': {
       const image_url = await uploadToFal(input.image)
@@ -134,13 +137,17 @@ export async function buildFalRequest(input: GenerationInput, uploadToFal: (valu
       const camera = CAMERA_PRESETS.find((c) => c.label === input.camera)
       const prompt = camera?.prompt ? `${input.prompt}. ${camera.prompt}` : input.prompt
       const image_url = input.image ? await uploadToFal(input.image) : null
-      const payload: Record<string, unknown> = { prompt, duration: String(input.duration) }
+      const payload: Record<string, unknown> = { prompt }
+      // Wan turbo has a fixed clip length and no duration field.
+      if (model.id !== 'wan-2-2-turbo') payload.duration = String(input.duration)
       if (image_url) payload.image_url = image_url
       if (model.id === 'seedance-1-5-pro') {
         Object.assign(payload, { aspect_ratio: image_url ? 'auto' : input.ratio, resolution: input.resolution })
         if (input.camera === 'Statique') payload.camera_fixed = true
       } else if (model.id === 'kling-2-5-turbo') {
         if (!image_url) payload.aspect_ratio = input.ratio
+      } else if (model.id === 'wan-2-2-turbo') {
+        Object.assign(payload, { aspect_ratio: image_url ? 'auto' : input.ratio, resolution: input.resolution })
       }
       return {
         endpoint: image_url ? model.imageEndpoint : model.textEndpoint,
@@ -156,10 +163,17 @@ export async function buildFalRequest(input: GenerationInput, uploadToFal: (valu
       const video_url = await uploadToFal(input.video)
       return { endpoint: REFRAME.endpoint, modelName: REFRAME.name, payload: { video_url, aspect_ratio: input.ratio, resolution: input.resolution }, count: 1, ratio: input.ratio, tags: [`${Math.ceil(input.duration)} s`, input.resolution], prompt: `Recadrage en ${input.ratio}` }
     }
-    case 'tts':
-      return { endpoint: TTS.endpoint, modelName: TTS.name, payload: { text: input.text, voice: input.voice }, count: 1, ratio: null, tags: [input.voice], prompt: input.text }
-    case 'music':
-      return { endpoint: MUSIC.endpoint, modelName: MUSIC.name, payload: { prompt: input.prompt }, count: 1, ratio: null, tags: ['Musique'], prompt: input.prompt }
+    case 'tts': {
+      const engine = TTS_ENGINES.find((e) => e.id === input.engine) ?? TTS_ENGINES[0]
+      const label = engine.voices.find((v) => v.id === input.voice)?.label ?? input.voice
+      return { endpoint: engine.endpoint, modelName: engine.name, payload: { text: input.text, voice: input.voice }, count: 1, ratio: null, tags: [label], prompt: input.text }
+    }
+    case 'music': {
+      const engine = MUSIC_ENGINES.find((e) => e.id === input.engine) ?? MUSIC_ENGINES[0]
+      const payload: Record<string, unknown> = { prompt: input.prompt }
+      if (engine.id === 'ace-step') Object.assign(payload, { duration: MUSIC_SECONDS, instrumental: true })
+      return { endpoint: engine.endpoint, modelName: engine.name, payload, count: 1, ratio: null, tags: ['Musique'], prompt: input.prompt }
+    }
     case 'sfx':
       return { endpoint: SFX.endpoint, modelName: SFX.name, payload: { text: input.prompt, duration_seconds: input.duration }, count: 1, ratio: null, tags: [`${input.duration} s`], prompt: input.prompt }
   }

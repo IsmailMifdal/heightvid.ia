@@ -61,16 +61,16 @@ Les packs de crédits sont crédités dès le retour de Checkout (vérification 
 
 | Route | Outil | Modèle fal.ai |
 | --- | --- | --- |
-| `/ai/image` | Texte → image, avec jusqu’à 4 références | Nano Banana 2 / Pro, FLUX.2 [pro], FLUX.1 [schnell] |
+| `/ai/image` | Texte → image, avec jusqu’à 4 références | Nano Banana 2 / Pro, FLUX.2 [pro], Z-Image Turbo, FLUX.1 [schnell] |
 | `/image/edit` | Édition guidée par prompt | Nano Banana 2 Edit |
 | `/image/character` | Personnage cohérent | Nano Banana 2 Edit |
 | `/image/inpaint` | Repeindre une zone au pinceau | FLUX.1 Fill [pro] |
-| `/upscale` | Agrandissement ×2 / ×4 | Clarity Upscaler |
+| `/upscale` | Agrandissement ×2 / ×4 | Clarity Upscaler ou SeedVR2 |
 | `/apps/relight` | Rééclairage | IC-Light v2 |
 | `/image/remove-bg` | Détourage | BiRefNet v2 |
-| `/ai/video` | Texte ou image → vidéo, mouvements de caméra | Seedance 1.5 Pro, Kling 2.5 Turbo Pro, Hailuo 02 |
+| `/ai/video` | Texte ou image → vidéo, mouvements de caméra | Seedance 1.5 Pro, Kling 2.5 Turbo Pro, Hailuo 02, Wan 2.2 Turbo |
 | `/ai/video/reframe` | Recadrage vidéo | LTX 2.3 Reframe |
-| `/audio` | Voix off, musique, bruitages | ElevenLabs Multilingual v2, Lyria 2, ElevenLabs SFX v2 |
+| `/audio` | Voix off, musique, bruitages | ElevenLabs Multilingual v2 ou Chatterbox, Lyria 2 ou ACE-Step, ElevenLabs SFX v2 |
 | `/login`, `/account` | Inscription, connexion, solde, historique des crédits | |
 | `/pricing` | Packs de crédits et abonnements | Stripe Checkout |
 

@@ -33,6 +33,7 @@ export const IMAGE_MODELS: ImageModel[] = [
   { id: 'nano-banana-2', name: 'Nano Banana 2', tagline: 'Google · polyvalent, texte lisible', endpoint: 'fal-ai/nano-banana-2', editEndpoint: 'fal-ai/nano-banana-2/edit', costPerImage: 7, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'], resolutionMultipliers: { '1K': 1, '2K': 1.5, '4K': 2 }, isNew: true },
   { id: 'nano-banana-pro', name: 'Nano Banana Pro', tagline: 'Google · qualité maximale', endpoint: 'fal-ai/nano-banana-pro', editEndpoint: 'fal-ai/nano-banana-pro/edit', costPerImage: 13, family: 'gemini', maxImages: 4, resolutions: ['1K', '2K', '4K'], resolutionMultipliers: { '1K': 1, '2K': 1, '4K': 2 } },
   { id: 'flux-2-pro', name: 'FLUX.2 [pro]', tagline: 'Black Forest Labs · photoréalisme', endpoint: 'fal-ai/flux-2-pro', editEndpoint: 'fal-ai/flux-2-pro/edit', costPerImage: 4, family: 'flux', maxImages: 1, resolutions: ['1K'], resolutionMultipliers: { '1K': 1 } },
+  { id: 'z-image-turbo', name: 'Z-Image Turbo', tagline: 'Modèle ouvert · rapide et très économique', endpoint: 'fal-ai/z-image/turbo', editEndpoint: null, costPerImage: 1, family: 'flux', maxImages: 4, resolutions: ['1K'], resolutionMultipliers: { '1K': 1 }, isNew: true },
   { id: 'flux-schnell', name: 'FLUX.1 [schnell]', tagline: 'Brouillons rapides et économiques', endpoint: 'fal-ai/flux/schnell', editEndpoint: null, costPerImage: 1, family: 'flux', maxImages: 4, resolutions: ['1K'], resolutionMultipliers: { '1K': 1 } },
 ]
 
@@ -52,11 +53,17 @@ export const IMAGE_EDIT = { endpoint: 'fal-ai/nano-banana-2/edit', name: 'Nano B
 export const IMAGE_TOOLS = {
   /** Billed on image megapixels (fal charges per MP). */
   inpaint: { endpoint: 'fal-ai/flux-pro/v1/fill', name: 'FLUX.1 Fill [pro]', creditsPerMegapixel: 4.3, minCost: 5 },
-  /** Billed on output megapixels (fal charges per output MP). */
-  upscale: { endpoint: 'fal-ai/clarity-upscaler', name: 'Clarity Upscaler', creditsPerMegapixel: 2.6, minCost: 2 },
-  relight: { endpoint: 'fal-ai/iclight-v2', name: 'IC-Light v2', cost: 9 },
+  /** Billed on image megapixels (fal charges 0.10 USD per MP). */
+  relight: { endpoint: 'fal-ai/iclight-v2', name: 'IC-Light v2', creditsPerMegapixel: 9, minCost: 9 },
   removeBg: { endpoint: 'fal-ai/birefnet/v2', name: 'BiRefNet v2', cost: 1 },
 } as const
+
+/** Upscale engines, billed on output megapixels (fal charges per output MP). */
+export const UPSCALERS = [
+  { id: 'clarity', name: 'Clarity Upscaler', tagline: 'Recrée des détails, accepte une indication', endpoint: 'fal-ai/clarity-upscaler', creditsPerMegapixel: 2.6, minCost: 2, usesPrompt: true },
+  { id: 'seedvr2', name: 'SeedVR2', tagline: 'Modèle ouvert · fidèle et très économique', endpoint: 'fal-ai/seedvr/upscale/image', creditsPerMegapixel: 0.1, minCost: 1, usesPrompt: false },
+] as const
+export type UpscalerId = (typeof UPSCALERS)[number]['id']
 
 /* ---------------- Video ---------------- */
 
@@ -115,6 +122,20 @@ export const VIDEO_MODELS: VideoModel[] = [
     costPerSecond: 5,
     resolutionMultipliers: [1],
   },
+  {
+    // fal bills this one per clip (0.10 USD in 720p, 0.05 in 480p); clips are about 5 s, with no duration setting.
+    id: 'wan-2-2-turbo',
+    name: 'Wan 2.2 Turbo',
+    tagline: 'Modèle ouvert · le plus économique, sans son',
+    textEndpoint: 'fal-ai/wan/v2.2-a14b/text-to-video/turbo',
+    imageEndpoint: 'fal-ai/wan/v2.2-a14b/image-to-video/turbo',
+    durations: [5],
+    ratios: ['16:9', '9:16', '1:1'],
+    resolutions: ['720p', '480p'],
+    costPerSecond: 2,
+    resolutionMultipliers: [1, 0.5],
+    isNew: true,
+  },
 ]
 
 export const CAMERA_PRESETS: { label: string; prompt: string }[] = [
@@ -140,24 +161,80 @@ export const REFRAME = {
 
 /* ---------------- Audio ---------------- */
 
-export const TTS = {
-  endpoint: 'fal-ai/elevenlabs/tts/multilingual-v2',
-  name: 'ElevenLabs Multilingual v2',
-  voices: ['Rachel', 'Aria', 'Sarah', 'Laura', 'Charlotte', 'Roger', 'George', 'Charlie', 'Brian', 'Daniel'],
-  maxChars: 2000,
+export interface TtsEngine {
+  id: string
+  name: string
+  tagline: string
+  endpoint: string
+  /** Sent to fal as `voice`: a speaker name for ElevenLabs, a language for Chatterbox. */
+  voices: { id: string; label: string }[]
+  voiceLabel: string
+  maxChars: number
+  charsPerCredit: number
+  minCost: number
 }
-/** 1 credit per 100 characters, 2 minimum. */
-export const TTS_CHARS_PER_CREDIT = 100
-export const ttsCost = (text: string) => Math.max(2, Math.ceil(text.trim().length / TTS_CHARS_PER_CREDIT))
 
-export const MUSIC = { endpoint: 'fal-ai/lyria2', name: 'Lyria 2 (Google)', cost: 9 }
+export const TTS_ENGINES: TtsEngine[] = [
+  {
+    id: 'elevenlabs',
+    name: 'ElevenLabs Multilingual v2',
+    tagline: '10 voix, textes longs',
+    endpoint: 'fal-ai/elevenlabs/tts/multilingual-v2',
+    voices: ['Rachel', 'Aria', 'Sarah', 'Laura', 'Charlotte', 'Roger', 'George', 'Charlie', 'Brian', 'Daniel'].map((v) => ({ id: v, label: v })),
+    voiceLabel: 'Voix',
+    maxChars: 2000,
+    charsPerCredit: 100,
+    minCost: 2,
+  },
+  {
+    id: 'chatterbox',
+    name: 'Chatterbox Multilingual',
+    tagline: 'Modèle ouvert · économique, textes courts',
+    endpoint: 'fal-ai/chatterbox/text-to-speech/multilingual',
+    voices: [
+      { id: 'french', label: 'Français' },
+      { id: 'english', label: 'Anglais' },
+      { id: 'spanish', label: 'Espagnol' },
+      { id: 'german', label: 'Allemand' },
+      { id: 'italian', label: 'Italien' },
+      { id: 'portuguese', label: 'Portugais' },
+      { id: 'dutch', label: 'Néerlandais' },
+      { id: 'arabic', label: 'Arabe' },
+    ],
+    voiceLabel: 'Langue',
+    maxChars: 300, // hard limit of the fal endpoint
+    charsPerCredit: 300,
+    minCost: 1,
+  },
+]
+const ttsEngine = (id: string) => TTS_ENGINES.find((e) => e.id === id) ?? TTS_ENGINES[0]
+
+export function ttsCost(text: string, engineId: string): number {
+  const engine = ttsEngine(engineId)
+  return Math.max(engine.minCost, Math.ceil(text.trim().length / engine.charsPerCredit))
+}
+
+export const MUSIC_SECONDS = 30
+export const MUSIC_ENGINES = [
+  { id: 'lyria2', name: 'Lyria 2 (Google)', tagline: 'Qualité studio', endpoint: 'fal-ai/lyria2', cost: 9, maxChars: 1000 },
+  // fal also lists a per-character rate for ACE-Step, hence the short prompt limit.
+  { id: 'ace-step', name: 'ACE-Step', tagline: 'Modèle ouvert · économique', endpoint: 'fal-ai/ace-step/prompt-to-audio', cost: 3, maxChars: 300 },
+] as const
+const musicEngine = (id: string) => MUSIC_ENGINES.find((e) => e.id === id) ?? MUSIC_ENGINES[0]
+
 export const SFX = { endpoint: 'fal-ai/elevenlabs/sound-effects/v2', name: 'ElevenLabs SFX v2', secondsPerCredit: 5, minCost: 2, minSeconds: 1, maxSeconds: 22 }
 export const sfxCost = (seconds: number) => Math.max(SFX.minCost, Math.ceil(seconds / SFX.secondsPerCredit))
 
 /** Credits for upscaling a width×height image by `factor` (output megapixels × rate). */
-export function upscaleCost(width: number, height: number, factor: 2 | 4): number {
+export function upscaleCost(width: number, height: number, factor: 2 | 4, engineId: UpscalerId): number {
+  const engine = UPSCALERS.find((e) => e.id === engineId) ?? UPSCALERS[0]
   const outputMegapixels = (width * factor * height * factor) / 1_000_000
-  return Math.max(IMAGE_TOOLS.upscale.minCost, Math.ceil(outputMegapixels * IMAGE_TOOLS.upscale.creditsPerMegapixel))
+  return Math.max(engine.minCost, Math.ceil(outputMegapixels * engine.creditsPerMegapixel))
+}
+
+/** Credits for relighting a width×height image (image megapixels × rate). */
+export function relightCost(width: number, height: number): number {
+  return Math.max(IMAGE_TOOLS.relight.minCost, Math.ceil(((width * height) / 1_000_000) * IMAGE_TOOLS.relight.creditsPerMegapixel))
 }
 
 /** Credits for inpainting a width×height image (image megapixels × rate). */
@@ -179,14 +256,15 @@ export type GenerationInput =
   /** width/height: measured on the server from the file, never trusted from the client. */
   | { tool: 'inpaint'; prompt: string; image: string; mask: string; width: number; height: number }
   /** width/height: measured on the server from the file, never trusted from the client. */
-  | { tool: 'upscale'; image: string; factor: 2 | 4; prompt: string; width: number; height: number }
-  | { tool: 'relight'; image: string; prompt: string }
+  | { tool: 'upscale'; engine: UpscalerId; image: string; factor: 2 | 4; prompt: string; width: number; height: number }
+  /** width/height: measured on the server from the file, never trusted from the client. */
+  | { tool: 'relight'; image: string; prompt: string; width: number; height: number }
   | { tool: 'remove-bg'; image: string }
   | { tool: 'video'; prompt: string; modelId: string; ratio: Ratio; duration: number; resolution: string; camera: string; image: string | null }
   /** duration (seconds): measured on the server from the file, never trusted from the client. */
   | { tool: 'reframe'; video: string; ratio: (typeof REFRAME.ratios)[number]; resolution: (typeof REFRAME.resolutions)[number]; duration: number }
-  | { tool: 'tts'; text: string; voice: string }
-  | { tool: 'music'; prompt: string }
+  | { tool: 'tts'; engine: string; text: string; voice: string }
+  | { tool: 'music'; engine: string; prompt: string }
   | { tool: 'sfx'; prompt: string; duration: number }
 
 export type ToolId = GenerationInput['tool']
@@ -216,9 +294,9 @@ export function quote(input: GenerationInput): number {
     case 'inpaint':
       return inpaintCost(input.width, input.height)
     case 'upscale':
-      return upscaleCost(input.width, input.height, input.factor)
+      return upscaleCost(input.width, input.height, input.factor, input.engine)
     case 'relight':
-      return IMAGE_TOOLS.relight.cost
+      return relightCost(input.width, input.height)
     case 'remove-bg':
       return IMAGE_TOOLS.removeBg.cost
     case 'video': {
@@ -229,9 +307,9 @@ export function quote(input: GenerationInput): number {
     case 'reframe':
       return reframeCost(input.duration, input.resolution)
     case 'tts':
-      return ttsCost(input.text)
+      return ttsCost(input.text, input.engine)
     case 'music':
-      return MUSIC.cost
+      return musicEngine(input.engine).cost
     case 'sfx':
       return sfxCost(input.duration)
   }

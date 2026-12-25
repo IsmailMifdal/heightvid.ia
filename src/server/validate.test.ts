@@ -13,9 +13,18 @@ describe('prepareGeneration(): pricing inputs come from the file, not the client
   })
 
   it('upscale: forged 1×1 dimensions are replaced by the real 256×320', async () => {
-    const input = await prepareGeneration({ tool: 'upscale', image: dataUri('img-256x320.png', 'image/png'), factor: 4, prompt: '', width: 1, height: 1 })
+    const input = await prepareGeneration({ tool: 'upscale', engine: 'clarity', image: dataUri('img-256x320.png', 'image/png'), factor: 4, prompt: '', width: 1, height: 1 })
     expect(input.tool === 'upscale' && [input.width, input.height]).toEqual([256, 320])
     expect(quote(input)).toBe(4)
+  })
+
+  it('relight: forged dimensions are replaced by the real ones', async () => {
+    const input = await prepareGeneration({ tool: 'relight', prompt: 'x', image: dataUri('img-256x320.png', 'image/png'), width: 1, height: 1 })
+    expect(input.tool === 'relight' && [input.width, input.height]).toEqual([256, 320])
+  })
+
+  it('Chatterbox: texts over 300 characters are refused', async () => {
+    await expect(prepareGeneration({ tool: 'tts', engine: 'chatterbox', voice: 'french', text: 'a'.repeat(301) })).rejects.toThrow(/300/)
   })
 
   it('inpaint: forged dimensions are replaced by the real ones', async () => {

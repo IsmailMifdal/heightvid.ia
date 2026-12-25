@@ -1,10 +1,12 @@
 import {
   CAMERA_PRESETS,
   IMAGE_MODELS,
+  MUSIC_ENGINES,
   RATIOS,
   REFRAME,
   SFX,
-  TTS,
+  TTS_ENGINES,
+  UPSCALERS,
   VIDEO_MODELS,
   type GenerationInput,
   type ImageResolution,
@@ -82,6 +84,7 @@ export function validateGeneration(raw: unknown): GenerationInput {
     case 'upscale':
       return {
         tool: 'upscale',
+        engine: oneOf(r.engine, UPSCALERS.map((e) => e.id), 'moteur'),
         image: media(r.image, 'image', ['image']),
         factor: oneOf(Number(r.factor), [2, 4] as const, 'facteur'),
         prompt: typeof r.prompt === 'string' ? r.prompt.trim().slice(0, 500) : '',
@@ -90,7 +93,14 @@ export function validateGeneration(raw: unknown): GenerationInput {
         height: 0,
       }
     case 'relight':
-      return { tool: 'relight', image: media(r.image, 'image', ['image']), prompt: str(r.prompt, 'éclairage', { min: 1, max: 500 }) }
+      return {
+        tool: 'relight',
+        image: media(r.image, 'image', ['image']),
+        prompt: str(r.prompt, 'éclairage', { min: 1, max: 500 }),
+        // Filled in by prepareGeneration from the file itself.
+        width: 0,
+        height: 0,
+      }
     case 'remove-bg':
       return { tool: 'remove-bg', image: media(r.image, 'image', ['image']) }
     case 'video': {
@@ -115,10 +125,16 @@ export function validateGeneration(raw: unknown): GenerationInput {
         resolution: oneOf(r.resolution, REFRAME.resolutions, 'résolution'),
         duration: 0, // filled in by prepareGeneration from the file itself
       }
-    case 'tts':
-      return { tool: 'tts', text: str(r.text, 'texte', { min: 1, max: TTS.maxChars }), voice: oneOf(r.voice, TTS.voices, 'voix') }
-    case 'music':
-      return { tool: 'music', prompt: str(r.prompt, 'description', { min: 1, max: 1000 }) }
+    case 'tts': {
+      const engine = TTS_ENGINES.find((e) => e.id === r.engine)
+      if (!engine) throw new ValidationError('Moteur de voix inconnu.')
+      return { tool: 'tts', engine: engine.id, text: str(r.text, 'texte', { min: 1, max: engine.maxChars }), voice: oneOf(r.voice, engine.voices.map((v) => v.id), 'voix') }
+    }
+    case 'music': {
+      const engine = MUSIC_ENGINES.find((e) => e.id === r.engine)
+      if (!engine) throw new ValidationError('Moteur de musique inconnu.')
+      return { tool: 'music', engine: engine.id, prompt: str(r.prompt, 'description', { min: 1, max: engine.maxChars }) }
+    }
     case 'sfx':
       return { tool: 'sfx', prompt: str(r.prompt, 'description', { min: 1, max: 500 }), duration: int(r.duration, SFX.minSeconds, SFX.maxSeconds, 'durée') }
     default:
@@ -132,7 +148,7 @@ export function validateGeneration(raw: unknown): GenerationInput {
  */
 export async function prepareGeneration(raw: unknown): Promise<GenerationInput> {
   const input = validateGeneration(raw)
-  if (input.tool === 'upscale' || input.tool === 'inpaint') {
+  if (input.tool === 'upscale' || input.tool === 'inpaint' || input.tool === 'relight') {
     const { width, height } = await measureImage(input.image)
     return { ...input, width, height }
   }

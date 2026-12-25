@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { IMAGE_MODELS, PLANS, VIDEO_MODELS, YEARLY_DISCOUNT, inpaintCost, quote, reframeCost, sfxCost, ttsCost, upscaleCost, type GenerationInput } from './catalog'
+import { IMAGE_MODELS, PLANS, VIDEO_MODELS, YEARLY_DISCOUNT, inpaintCost, quote, reframeCost, relightCost, sfxCost, ttsCost, upscaleCost, type GenerationInput } from './catalog'
 
 const img = (modelId: string, resolution: '1K' | '2K' | '4K' = '1K', count = 1, references: string[] = []): GenerationInput => ({
   tool: 'image',
@@ -42,6 +42,9 @@ describe('quote(): image generation', () => {
     expect(quote(img('flux-2-pro'))).toBe(4)
     expect(quote(img('flux-schnell', '1K', 4))).toBe(4)
   })
+  it('Z-Image Turbo: 1 credit per image', () => {
+    expect(quote(img('z-image-turbo', '1K', 3))).toBe(3)
+  })
   it('every image model has a price', () => {
     for (const m of IMAGE_MODELS) expect(quote(img(m.id))).toBeGreaterThan(0)
   })
@@ -61,17 +64,25 @@ describe('quote(): image tools', () => {
     expect(inpaintCost(1536, 1536)).toBe(11) // 2.36 MP -> 10.1 -> 11
     expect(quote({ tool: 'inpaint', prompt: 'x', image: 'i', mask: 'm', width: 2048, height: 2048 })).toBe(19)
   })
-  it('relight: 9 credits', () => {
-    expect(quote({ tool: 'relight', image: 'i', prompt: 'x' })).toBe(9)
+  it('relight: 9 credits per image megapixel, 9 minimum', () => {
+    expect(relightCost(800, 800)).toBe(9)
+    expect(relightCost(1024, 1024)).toBe(10) // 1.05 MP -> 9.4 -> 10
+    expect(relightCost(2048, 2048)).toBe(38) // 4.19 MP -> 37.7 -> 38 (was a flat 9, sold at a loss)
+    expect(quote({ tool: 'relight', image: 'i', prompt: 'x', width: 2048, height: 2048 })).toBe(38)
   })
-  it('upscale: 2.6 credits per output megapixel, 2 minimum', () => {
+  it('SeedVR2 upscale: 0.1 credit per output megapixel, 1 minimum', () => {
+    expect(upscaleCost(1024, 1024, 2, 'seedvr2')).toBe(1)
+    expect(upscaleCost(1024, 1024, 4, 'seedvr2')).toBe(2)
+    expect(upscaleCost(2048, 2048, 4, 'seedvr2')).toBe(7)
+  })
+  it('Clarity upscale: 2.6 credits per output megapixel, 2 minimum', () => {
     // 1024×1024 ×2 = 4.19 MP -> 10.9 -> 11 ; ×4 = 16.78 MP -> 43.6 -> 44
-    expect(upscaleCost(1024, 1024, 2)).toBe(11)
-    expect(upscaleCost(1024, 1024, 4)).toBe(44)
+    expect(upscaleCost(1024, 1024, 2, 'clarity')).toBe(11)
+    expect(upscaleCost(1024, 1024, 4, 'clarity')).toBe(44)
     // 2048×2048 ×4 = 67.1 MP -> 174.5 -> 175
-    expect(upscaleCost(2048, 2048, 4)).toBe(175)
-    expect(upscaleCost(100, 100, 2)).toBe(2)
-    expect(quote({ tool: 'upscale', image: 'i', factor: 2, prompt: '', width: 1024, height: 1024 })).toBe(11)
+    expect(upscaleCost(2048, 2048, 4, 'clarity')).toBe(175)
+    expect(upscaleCost(100, 100, 2, 'clarity')).toBe(2)
+    expect(quote({ tool: 'upscale', engine: 'clarity', image: 'i', factor: 2, prompt: '', width: 1024, height: 1024 })).toBe(11)
   })
 })
 
@@ -83,6 +94,10 @@ describe('quote(): video', () => {
     expect(quote(vid('hailuo-02', 6, '768p'))).toBe(30)
     for (const m of VIDEO_MODELS) expect(quote(vid(m.id, m.durations[0], m.resolutions[0]))).toBeGreaterThan(0)
   })
+  it('Wan 2.2 Turbo: per 5 s clip, 10 credits in 720p and 5 in 480p', () => {
+    expect(quote(vid('wan-2-2-turbo', 5, '720p'))).toBe(10)
+    expect(quote(vid('wan-2-2-turbo', 5, '480p'))).toBe(5)
+  })
   it('reframe: per started second of input, 9/s in 720p and 18/s in 1080p', () => {
     expect(reframeCost(5, '720p')).toBe(45)
     expect(reframeCost(5, '1080p')).toBe(90)
@@ -93,14 +108,18 @@ describe('quote(): video', () => {
 })
 
 describe('quote(): audio', () => {
-  it('TTS: 1 credit per 100 characters, 2 minimum', () => {
-    expect(ttsCost('a'.repeat(50))).toBe(2)
-    expect(ttsCost('a'.repeat(250))).toBe(3)
-    expect(ttsCost('a'.repeat(2000))).toBe(20)
-    expect(quote({ tool: 'tts', text: 'a'.repeat(1000), voice: 'Rachel' })).toBe(10)
+  it('Chatterbox: 1 credit up to 300 characters', () => {
+    expect(ttsCost('a'.repeat(300), 'chatterbox')).toBe(1)
   })
-  it('music: 9 credits', () => {
-    expect(quote({ tool: 'music', prompt: 'x' })).toBe(9)
+  it('ElevenLabs: 1 credit per 100 characters, 2 minimum', () => {
+    expect(ttsCost('a'.repeat(50), 'elevenlabs')).toBe(2)
+    expect(ttsCost('a'.repeat(250), 'elevenlabs')).toBe(3)
+    expect(ttsCost('a'.repeat(2000), 'elevenlabs')).toBe(20)
+    expect(quote({ tool: 'tts', engine: 'elevenlabs', text: 'a'.repeat(1000), voice: 'Rachel' })).toBe(10)
+  })
+  it('music: Lyria 2 at 9 credits, ACE-Step at 3', () => {
+    expect(quote({ tool: 'music', engine: 'lyria2', prompt: 'x' })).toBe(9)
+    expect(quote({ tool: 'music', engine: 'ace-step', prompt: 'x' })).toBe(3)
   })
   it('SFX: 1 credit per 5 s, 2 minimum', () => {
     expect(sfxCost(1)).toBe(2)
