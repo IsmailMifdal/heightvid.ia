@@ -247,6 +247,89 @@ export function reframeCost(seconds: number, resolution: (typeof REFRAME.resolut
   return Math.max(1, Math.ceil(seconds)) * REFRAME.creditsPerSecond[resolution]
 }
 
+/* ---------------- Studio Shorts ---------------- */
+
+export interface ShortScene {
+  /** What the narrator says during the scene. */
+  voice: string
+  /** Prompt of the scene's picture. */
+  image: string
+  /** How the picture moves. */
+  motion: string
+}
+
+export interface ShortInput {
+  tool: 'short'
+  scenes: ShortScene[]
+  /** Look shared by every picture. */
+  style: string
+  imageEngine: string
+  videoEngine: string
+  voiceEngine: string
+  /** Speaker name (ElevenLabs); Chatterbox always reads in French here. */
+  voice: string
+  musicEngine: string
+  music: string
+  subtitles: boolean
+}
+
+export const SHORT = {
+  ratio: '9:16',
+  minScenes: 2,
+  maxScenes: 6,
+  /** Length of one animated clip, in seconds. */
+  clipSeconds: 5,
+  /** About 5 s of French speech, i.e. one clip. */
+  maxVoiceChars: 80,
+  maxImageChars: 600,
+  maxMotionChars: 200,
+  maxStyleChars: 200,
+  maxMusicChars: 300,
+  maxIdeaChars: 600,
+  /** Price of writing the script from an idea. */
+  scriptCost: 1,
+  imageEngines: [
+    { id: 'z-image-turbo', name: 'Z-Image Turbo', tagline: 'Économique', cost: 1 },
+    { id: 'nano-banana-2', name: 'Nano Banana 2', tagline: 'Plus fidèle au texte', cost: 7 },
+  ],
+  videoEngines: [
+    { id: 'wan-2-2-turbo', name: 'Wan 2.2 Turbo', tagline: 'Économique', cost: 10 },
+    // Without its native sound, fal bills Seedance about half price.
+    { id: 'seedance-1-5-pro', name: 'Seedance 1.5 Pro', tagline: 'Mouvements plus réalistes', cost: 15 },
+  ],
+  musicEngines: [
+    { id: 'ace-step', name: 'ACE-Step', tagline: 'Économique', cost: 3 },
+    { id: 'lyria2', name: 'Lyria 2 (Google)', tagline: 'Qualité studio', cost: 9 },
+    { id: 'none', name: 'Sans musique', tagline: 'Voix seule', cost: 0 },
+  ],
+} as const
+
+export interface ShortCost {
+  images: number
+  videos: number
+  voices: number
+  music: number
+  /** Editing and burned-in subtitles. */
+  montage: number
+}
+
+export function shortCost(input: Pick<ShortInput, 'scenes' | 'imageEngine' | 'videoEngine' | 'voiceEngine' | 'musicEngine'>): ShortCost {
+  const n = input.scenes.length
+  const price = (list: readonly { id: string; cost: number }[], id: string) => (list.find((e) => e.id === id) ?? list[0]).cost
+  return {
+    images: n * price(SHORT.imageEngines, input.imageEngine),
+    videos: n * price(SHORT.videoEngines, input.videoEngine),
+    voices: input.scenes.reduce((sum, s) => sum + ttsCost(s.voice, input.voiceEngine), 0),
+    music: price(SHORT.musicEngines, input.musicEngine),
+    montage: Math.ceil((n * SHORT.clipSeconds) / 15),
+  }
+}
+
+/** Rough reading time of a line in French, in seconds (about 15 characters per second). */
+export const speechSeconds = (text: string) => text.trim().length / 15
+/** Estimated length of the finished short, for display only: the edit uses the real voice durations. */
+export const shortSeconds = (scenes: ShortScene[]) => Math.round(scenes.reduce((sum, s) => sum + Math.max(2.5, speechSeconds(s.voice) + 0.35), 0))
+
 /* ---------------- Requests and pricing ---------------- */
 
 /** Everything a generation request can carry. Validated on the server. */
@@ -266,6 +349,7 @@ export type GenerationInput =
   | { tool: 'tts'; engine: string; text: string; voice: string }
   | { tool: 'music'; engine: string; prompt: string }
   | { tool: 'sfx'; prompt: string; duration: number }
+  | ShortInput
 
 export type ToolId = GenerationInput['tool']
 
@@ -281,6 +365,7 @@ export const TOOL_KIND: Record<ToolId, JobKind> = {
   tts: 'audio',
   music: 'audio',
   sfx: 'audio',
+  short: 'video',
 }
 
 export function quote(input: GenerationInput): number {
@@ -312,6 +397,8 @@ export function quote(input: GenerationInput): number {
       return musicEngine(input.engine).cost
     case 'sfx':
       return sfxCost(input.duration)
+    case 'short':
+      return Object.values(shortCost(input)).reduce((a, b) => a + b, 0)
   }
 }
 
@@ -338,13 +425,13 @@ export const formatEuros = (cents: number) =>
 
 /* ---------------- Studios (content for the studios page) ---------------- */
 
-export const STUDIOS = [
+export const STUDIOS: { slug: string; name: string; desc: string; seed: string; href?: string }[] = [
+  { slug: 'shorts', name: 'Studio Shorts', desc: 'D’une idée au short vertical fini : script, images, voix, musique et sous-titres.', seed: 'studio-shorts', href: '/studios/shorts' },
   { slug: 'pub', name: 'Studio Pub', desc: 'Déclinez une campagne en formats sociaux à partir d’une fiche produit.', seed: 'studio-pub' },
-  { slug: 'shorts', name: 'Studio Shorts', desc: 'Du script au montage vertical, sous-titres et musique inclus.', seed: 'studio-shorts' },
   { slug: 'immobilier', name: 'Studio Immobilier', desc: 'Visites animées et home staging à partir de simples photos.', seed: 'studio-immo' },
   { slug: 'influence', name: 'Studio Avatar', desc: 'Créez un personnage récurrent et cohérent d’une vidéo à l’autre.', seed: 'studio-avatar' },
   { slug: 'manga', name: 'Studio Manga', desc: 'Planches, cases et bulles générées dans un style constant.', seed: 'studio-manga' },
   { slug: 'moodboard', name: 'Moodboard', desc: 'Rassemblez des références et dérivez-en une direction artistique.', seed: 'studio-mood' },
   { slug: 'serie', name: 'Studio Série', desc: 'Micro-fictions épisodiques avec continuité des décors.', seed: 'studio-serie' },
   { slug: 'usine', name: 'Usine à contenus', desc: 'Planifiez et produisez des dizaines de visuels en lot.', seed: 'studio-usine' },
-] as const
+]

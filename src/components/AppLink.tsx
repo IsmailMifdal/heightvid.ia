@@ -16,6 +16,7 @@ const BUILT_ROUTES = [
   '/audio',
   '/mcp',
   '/studios',
+  '/studios/shorts',
   '/pricing',
   '/account',
   '/login',

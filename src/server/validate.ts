@@ -5,6 +5,7 @@ import {
   RATIOS,
   REFRAME,
   SFX,
+  SHORT,
   TTS_ENGINES,
   UPSCALERS,
   VIDEO_MODELS,
@@ -137,6 +138,34 @@ export function validateGeneration(raw: unknown): GenerationInput {
     }
     case 'sfx':
       return { tool: 'sfx', prompt: str(r.prompt, 'description', { min: 1, max: 500 }), duration: int(r.duration, SFX.minSeconds, SFX.maxSeconds, 'durée') }
+    case 'short': {
+      const list = Array.isArray(r.scenes) ? r.scenes : []
+      if (list.length < SHORT.minScenes || list.length > SHORT.maxScenes) throw new ValidationError(`Un short compte de ${SHORT.minScenes} à ${SHORT.maxScenes} scènes.`)
+      const scenes = list.map((raw, i) => {
+        const s = (raw ?? {}) as Record<string, unknown>
+        return {
+          voice: str(s.voice, `scène ${i + 1}, voix`, { min: 1, max: SHORT.maxVoiceChars }),
+          image: str(s.image, `scène ${i + 1}, image`, { min: 1, max: SHORT.maxImageChars }),
+          motion: str(s.motion ?? '', `scène ${i + 1}, mouvement`, { max: SHORT.maxMotionChars }),
+        }
+      })
+      const engine = TTS_ENGINES.find((e) => e.id === r.voiceEngine)
+      if (!engine) throw new ValidationError('Moteur de voix inconnu.')
+      const musicEngine = oneOf(r.musicEngine, SHORT.musicEngines.map((e) => e.id), 'musique')
+      return {
+        tool: 'short',
+        scenes,
+        style: str(r.style ?? '', 'style', { max: SHORT.maxStyleChars }),
+        imageEngine: oneOf(r.imageEngine, SHORT.imageEngines.map((e) => e.id), 'moteur d’image'),
+        videoEngine: oneOf(r.videoEngine, SHORT.videoEngines.map((e) => e.id), 'moteur vidéo'),
+        voiceEngine: engine.id,
+        // Chatterbox takes a language as voice; shorts are in French.
+        voice: engine.id === 'chatterbox' ? 'french' : oneOf(r.voice, engine.voices.map((v) => v.id), 'voix'),
+        musicEngine,
+        music: musicEngine === 'none' ? '' : str(r.music, 'ambiance musicale', { min: 1, max: SHORT.maxMusicChars }),
+        subtitles: Boolean(r.subtitles),
+      }
+    }
     default:
       throw new ValidationError('Outil inconnu.')
   }

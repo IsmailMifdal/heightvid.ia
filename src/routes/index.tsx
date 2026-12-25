@@ -130,13 +130,16 @@ function Home() {
         <SectionTitle eyebrow="Studios" title="Un atelier par métier" action={{ label: 'Tous les studios', href: '/studios' }} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {STUDIOS.slice(0, 4).map((s) => (
-            <Link key={s.slug} to="/studios" hash={s.slug} className="group overflow-hidden rounded-2xl border border-white/6 bg-ink-900 hover:border-white/15">
+            <AppLink key={s.slug} href={s.href ?? '/studios'} className="group overflow-hidden rounded-2xl border border-white/6 bg-ink-900 hover:border-white/15">
               <Art seed={s.seed} animated className="aspect-[4/5] w-full" />
               <div className="p-4">
-                <h3 className="font-medium">{s.name}</h3>
+                <h3 className="font-medium">
+                  {s.name}
+                  {!s.href && <span className="ml-2 rounded-md bg-white/6 px-1.5 py-0.5 text-[11px] font-normal text-muted">Bientôt</span>}
+                </h3>
                 <p className="mt-1 text-sm text-muted">{s.desc}</p>
               </div>
-            </Link>
+            </AppLink>
           ))}
         </div>
       </section>

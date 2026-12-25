@@ -252,6 +252,40 @@ function OutputTile({ job, output, index }: { job: JobDTO; output: Output; index
   )
 }
 
+/** A short being made: overall progress, and each scene's picture as soon as it exists. */
+function ShortTile({ job, short }: { job: JobDTO; short: NonNullable<JobDTO['short']> }) {
+  const percent = Math.round((short.done / short.total) * 100)
+  return (
+    <div className="space-y-3 rounded-2xl border border-white/8 bg-ink-900 p-4">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <p className="flex items-center gap-2" aria-live="polite">
+          <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+          {short.phase}
+        </p>
+        <span className="tabular-nums text-xs text-muted">
+          <Elapsed since={job.createdAt} />
+        </span>
+      </div>
+      <div role="progressbar" aria-label="Avancement du short" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-1.5 overflow-hidden rounded-full bg-white/8">
+        <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
+      </div>
+      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {short.scenes.map((scene, i) => (
+          <li key={i} className={`relative aspect-[9/16] overflow-hidden rounded-lg bg-ink-850 ${scene.image ? '' : 'shimmer'}`}>
+            {scene.image && <img src={scene.image} alt={`Scène ${i + 1}`} className="h-full w-full object-cover" />}
+            {scene.animated && (
+              <span className="absolute bottom-1 right-1 rounded bg-black/60 p-0.5" title="Scène animée">
+                <Check className="h-3 w-3" aria-label="Scène animée" />
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-muted">Comptez quelques minutes. Vous pouvez quitter la page : la création reprend là où elle en est quand vous revenez.</p>
+    </div>
+  )
+}
+
 function RunningTile({ job }: { job: JobDTO }) {
   const ratio = job.ratio ? job.ratio.replace(':', ' / ') : job.kind === 'audio' ? undefined : '1 / 1'
   return (
@@ -302,12 +336,19 @@ export function JobFeed({ jobs, onReuse, onRemove }: { jobs: JobDTO[]; onReuse?:
               <p role="status" className="rounded-xl border border-accent/30 bg-accent/5 p-3 text-sm text-accent-soft">
                 Échec : {job.error ?? 'erreur inconnue'}. Les {job.cost} crédits ont été remboursés.
               </p>
+            ) : job.status === 'running' && job.short ? (
+              <ShortTile job={job} short={job.short} />
             ) : (
-              <div className={`grid gap-2 ${cols}`}>
+              <div className={`grid gap-2 ${job.short ? 'max-w-xs grid-cols-1' : cols}`}>
                 {job.status === 'running'
                   ? Array.from({ length: job.kind === 'audio' ? 1 : job.count }, (_, i) => <RunningTile key={i} job={job} />)
                   : job.outputs.map((o, i) => <OutputTile key={i} job={job} output={o} index={i} />)}
               </div>
+            )}
+            {job.status === 'done' && job.error && (
+              <p role="status" className="rounded-xl border border-white/8 bg-ink-900 p-3 text-sm text-muted">
+                {job.error}
+              </p>
             )}
           </article>
         )

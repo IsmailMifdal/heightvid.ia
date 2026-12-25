@@ -21,6 +21,8 @@ function connect(): postgres.Sql {
 }
 
 const SCHEMA = /* sql */ `
+-- Several server instances can start together: update the schema one at a time (released at commit).
+select pg_advisory_xact_lock(727401);
 create table if not exists users (
   id uuid primary key default gen_random_uuid(),
   email text not null unique,
@@ -60,6 +62,12 @@ create table if not exists jobs (
   updated_at timestamptz not null default now()
 );
 create index if not exists jobs_user_idx on jobs(user_id, created_at desc);
+-- ALTER takes an exclusive lock even when there is nothing to add: only run it when needed.
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'jobs' and column_name = 'lease_until') then
+    alter table jobs add column if not exists pipeline jsonb, add column if not exists lease_until timestamptz;
+  end if;
+end $$;
 create table if not exists credit_ledger (
   id bigserial primary key,
   user_id uuid not null references users(id) on delete cascade,

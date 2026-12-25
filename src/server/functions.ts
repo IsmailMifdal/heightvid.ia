@@ -1,12 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestUrl } from '@tanstack/react-start/server'
-import { SIGNUP_CREDITS, type GenerationInput, type PlanId, type ToolId } from '~/lib/catalog'
+import { SHORT, SIGNUP_CREDITS, type GenerationInput, type PlanId, type ToolId } from '~/lib/catalog'
 import { AuthError, createSession, currentUser, destroySession, hashPassword, requireUser, verifyPassword } from './auth'
 import { billingPortalUrl, confirmCheckout as confirm, createCheckoutSession } from './billing'
-import { grant } from './credits'
+import { debit, grant } from './credits'
 import { db } from './db'
 import { FalError, falConfigured } from './fal'
 import { InsufficientCreditsError, deleteJob as removeJob, listJobs as list, startJob, type JobDTO } from './jobs'
+import { writeScript, type Script } from './script'
 import { StripeError, stripeConfigured } from './stripe'
 import { ValidationError, prepareGeneration } from './validate'
 
@@ -119,6 +121,30 @@ export const generate = createServerFn({ method: 'POST' })
       const user = await requireUser()
       const input = await prepareGeneration(data)
       return { ok: true, data: await startJob(user.id, input) }
+    } catch (err) {
+      return fail(err)
+    }
+  })
+
+/** Studio Shorts: turns an idea into an editable script. Costs SHORT.scriptCost, refunded on failure. */
+export const generateScript = createServerFn({ method: 'POST' })
+  .validator((d: { idea: string; scenes: number }) => d)
+  .handler(async ({ data }): Promise<Result<Script>> => {
+    try {
+      const user = await requireUser()
+      const idea = String(data.idea ?? '').trim()
+      const count = Number(data.scenes)
+      if (idea.length < 5) throw new ValidationError('Décrivez votre idée en quelques mots.')
+      if (idea.length > SHORT.maxIdeaChars) throw new ValidationError(`Idée trop longue : ${SHORT.maxIdeaChars} caractères maximum.`)
+      if (!Number.isInteger(count) || count < SHORT.minScenes || count > SHORT.maxScenes) throw new ValidationError('Nombre de scènes invalide.')
+      const ref = randomUUID()
+      if ((await debit(user.id, SHORT.scriptCost, 'script', ref)) === null) throw new InsufficientCreditsError('Crédits insuffisants pour écrire le script.')
+      try {
+        return { ok: true, data: await writeScript(idea, count) }
+      } catch (err) {
+        await grant(user.id, SHORT.scriptCost, 'refund', ref)
+        throw err
+      }
     } catch (err) {
       return fail(err)
     }

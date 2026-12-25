@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { GenerationInput } from '~/lib/catalog'
 import { buildFalRequest } from './fal'
 
-const build = (input: GenerationInput) => buildFalRequest(input, async () => 'https://v3.fal.media/f.png')
-const video = (over: object): GenerationInput => ({ tool: 'video', prompt: 'x', modelId: 'wan-2-2-turbo', ratio: '9:16', duration: 5, resolution: '720p', camera: 'Libre', image: null, ...over })
+type Input = Parameters<typeof buildFalRequest>[0]
+const build = (input: Input) => buildFalRequest(input, async () => 'https://v3.fal.media/f.png')
+const video = (over: object): Input => ({ tool: 'video', prompt: 'x', modelId: 'wan-2-2-turbo', ratio: '9:16', duration: 5, resolution: '720p', camera: 'Libre', image: null, ...over })
 
 // Field names come from the endpoint typings of @fal-ai/client 1.11.
 describe('buildFalRequest(): open models', () => {

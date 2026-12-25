@@ -4,7 +4,7 @@ import { Logo } from './Logo'
 const COLUMNS = [
   { title: 'Créer', links: [['Image', '/ai/image'], ['Vidéo', '/ai/video'], ['Audio', '/audio'], ['Personnage', '/image/character']] },
   { title: 'Outils', links: [['Éditer', '/image/edit'], ['Inpaint', '/image/inpaint'], ['Upscale', '/upscale'], ['Relight', '/apps/relight'], ['Détourage', '/image/remove-bg'], ['Recadrer une vidéo', '/ai/video/reframe']] },
-  { title: 'Studios', links: [['Tous les studios', '/studios'], ['Serveur MCP (bientôt)', '/mcp']] },
+  { title: 'Studios', links: [['Studio Shorts', '/studios/shorts'], ['Tous les studios', '/studios'], ['Serveur MCP (bientôt)', '/mcp']] },
   { title: 'Compte', links: [['Tarifs', '/pricing'], ['Mon compte', '/account'], ['Connexion', '/login']] },
 ] as const
 

@@ -16,6 +16,7 @@ export const Route = createFileRoute('/account')({
 const REASONS: Record<string, string> = {
   signup: 'Crédits de bienvenue',
   generation: 'Génération',
+  script: 'Script de short',
   refund: 'Remboursement (échec)',
   purchase: 'Achat de crédits',
   subscription: 'Abonnement',

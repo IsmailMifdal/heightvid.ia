@@ -16,7 +16,6 @@ import { Route as AudioRouteImport } from './routes/audio'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PricingRouteImport } from './routes/pricing'
-import { Route as StudiosRouteImport } from './routes/studios'
 import { Route as UpscaleRouteImport } from './routes/upscale'
 import { Route as AiImageRouteImport } from './routes/ai/image'
 import { Route as ApiServerTimeRouteImport } from './routes/api/server-time'
@@ -25,6 +24,8 @@ import { Route as ImageCharacterRouteImport } from './routes/image/character'
 import { Route as ImageEditRouteImport } from './routes/image/edit'
 import { Route as ImageInpaintRouteImport } from './routes/image/inpaint'
 import { Route as ImageRemoveBgRouteImport } from './routes/image/remove-bg'
+import { Route as StudiosIndexRouteImport } from './routes/studios/index'
+import { Route as StudiosShortsRouteImport } from './routes/studios/shorts'
 import { Route as AiVideoIndexRouteImport } from './routes/ai/video/index'
 import { Route as AiVideoReframeRouteImport } from './routes/ai/video/reframe'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
@@ -62,11 +63,6 @@ const McpRoute = McpRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StudiosRoute = StudiosRouteImport.update({
-  id: '/studios',
-  path: '/studios',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UpscaleRoute = UpscaleRouteImport.update({
@@ -109,6 +105,16 @@ const ImageRemoveBgRoute = ImageRemoveBgRouteImport.update({
   path: '/image/remove-bg',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StudiosIndexRoute = StudiosIndexRouteImport.update({
+  id: '/studios/',
+  path: '/studios/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudiosShortsRoute = StudiosShortsRouteImport.update({
+  id: '/studios/shorts',
+  path: '/studios/shorts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AiVideoIndexRoute = AiVideoIndexRouteImport.update({
   id: '/ai/video/',
   path: '/ai/video/',
@@ -133,7 +139,6 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/pricing': typeof PricingRoute
-  '/studios': typeof StudiosRoute
   '/upscale': typeof UpscaleRoute
   '/ai/image': typeof AiImageRoute
   '/api/server-time': typeof ApiServerTimeRoute
@@ -142,6 +147,8 @@ export interface FileRoutesByFullPath {
   '/image/edit': typeof ImageEditRoute
   '/image/inpaint': typeof ImageInpaintRoute
   '/image/remove-bg': typeof ImageRemoveBgRoute
+  '/studios/shorts': typeof StudiosShortsRoute
+  '/studios/': typeof StudiosIndexRoute
   '/ai/video/reframe': typeof AiVideoReframeRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/ai/video/': typeof AiVideoIndexRoute
@@ -154,7 +161,6 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/pricing': typeof PricingRoute
-  '/studios': typeof StudiosRoute
   '/upscale': typeof UpscaleRoute
   '/ai/image': typeof AiImageRoute
   '/api/server-time': typeof ApiServerTimeRoute
@@ -163,6 +169,8 @@ export interface FileRoutesByTo {
   '/image/edit': typeof ImageEditRoute
   '/image/inpaint': typeof ImageInpaintRoute
   '/image/remove-bg': typeof ImageRemoveBgRoute
+  '/studios/shorts': typeof StudiosShortsRoute
+  '/studios': typeof StudiosIndexRoute
   '/ai/video/reframe': typeof AiVideoReframeRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/ai/video': typeof AiVideoIndexRoute
@@ -176,7 +184,6 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/pricing': typeof PricingRoute
-  '/studios': typeof StudiosRoute
   '/upscale': typeof UpscaleRoute
   '/ai/image': typeof AiImageRoute
   '/api/server-time': typeof ApiServerTimeRoute
@@ -185,6 +192,8 @@ export interface FileRoutesById {
   '/image/edit': typeof ImageEditRoute
   '/image/inpaint': typeof ImageInpaintRoute
   '/image/remove-bg': typeof ImageRemoveBgRoute
+  '/studios/shorts': typeof StudiosShortsRoute
+  '/studios/': typeof StudiosIndexRoute
   '/ai/video/reframe': typeof AiVideoReframeRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/ai/video/': typeof AiVideoIndexRoute
@@ -199,7 +208,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mcp'
     | '/pricing'
-    | '/studios'
     | '/upscale'
     | '/ai/image'
     | '/api/server-time'
@@ -208,6 +216,8 @@ export interface FileRouteTypes {
     | '/image/edit'
     | '/image/inpaint'
     | '/image/remove-bg'
+    | '/studios/shorts'
+    | '/studios/'
     | '/ai/video/reframe'
     | '/api/stripe/webhook'
     | '/ai/video/'
@@ -220,7 +230,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mcp'
     | '/pricing'
-    | '/studios'
     | '/upscale'
     | '/ai/image'
     | '/api/server-time'
@@ -229,6 +238,8 @@ export interface FileRouteTypes {
     | '/image/edit'
     | '/image/inpaint'
     | '/image/remove-bg'
+    | '/studios/shorts'
+    | '/studios'
     | '/ai/video/reframe'
     | '/api/stripe/webhook'
     | '/ai/video'
@@ -241,7 +252,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mcp'
     | '/pricing'
-    | '/studios'
     | '/upscale'
     | '/ai/image'
     | '/api/server-time'
@@ -250,6 +260,8 @@ export interface FileRouteTypes {
     | '/image/edit'
     | '/image/inpaint'
     | '/image/remove-bg'
+    | '/studios/shorts'
+    | '/studios/'
     | '/ai/video/reframe'
     | '/api/stripe/webhook'
     | '/ai/video/'
@@ -263,7 +275,6 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   PricingRoute: typeof PricingRoute
-  StudiosRoute: typeof StudiosRoute
   UpscaleRoute: typeof UpscaleRoute
   AiImageRoute: typeof AiImageRoute
   ApiServerTimeRoute: typeof ApiServerTimeRoute
@@ -272,6 +283,8 @@ export interface RootRouteChildren {
   ImageEditRoute: typeof ImageEditRoute
   ImageInpaintRoute: typeof ImageInpaintRoute
   ImageRemoveBgRoute: typeof ImageRemoveBgRoute
+  StudiosShortsRoute: typeof StudiosShortsRoute
+  StudiosIndexRoute: typeof StudiosIndexRoute
   AiVideoReframeRoute: typeof AiVideoReframeRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   AiVideoIndexRoute: typeof AiVideoIndexRoute
@@ -326,13 +339,6 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/studios': {
-      id: '/studios'
-      path: '/studios'
-      fullPath: '/studios'
-      preLoaderRoute: typeof StudiosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/upscale': {
@@ -391,6 +397,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImageRemoveBgRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/studios/': {
+      id: '/studios/'
+      path: '/studios'
+      fullPath: '/studios/'
+      preLoaderRoute: typeof StudiosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studios/shorts': {
+      id: '/studios/shorts'
+      path: '/studios/shorts'
+      fullPath: '/studios/shorts'
+      preLoaderRoute: typeof StudiosShortsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ai/video/': {
       id: '/ai/video/'
       path: '/ai/video'
@@ -423,7 +443,6 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   PricingRoute: PricingRoute,
-  StudiosRoute: StudiosRoute,
   UpscaleRoute: UpscaleRoute,
   AiImageRoute: AiImageRoute,
   ApiServerTimeRoute: ApiServerTimeRoute,
@@ -432,6 +451,8 @@ const rootRouteChildren: RootRouteChildren = {
   ImageEditRoute: ImageEditRoute,
   ImageInpaintRoute: ImageInpaintRoute,
   ImageRemoveBgRoute: ImageRemoveBgRoute,
+  StudiosShortsRoute: StudiosShortsRoute,
+  StudiosIndexRoute: StudiosIndexRoute,
   AiVideoReframeRoute: AiVideoReframeRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   AiVideoIndexRoute: AiVideoIndexRoute,

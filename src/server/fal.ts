@@ -33,7 +33,15 @@ function headers(json = true): Record<string, string> {
   }
 }
 
-export class FalError extends Error {}
+export class FalError extends Error {
+  /** `status`: HTTP status of fal's answer, when there was one. */
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message)
+  }
+}
 
 async function readError(res: Response): Promise<string> {
   const text = await res.text().catch(() => '')
@@ -84,7 +92,8 @@ export interface FalRequest {
   prompt: string
 }
 
-export async function buildFalRequest(input: GenerationInput, uploadToFal: (value: string) => Promise<string> = upload): Promise<FalRequest> {
+/** Studio Shorts is a pipeline of several requests, see shorts.ts. */
+export async function buildFalRequest(input: Exclude<GenerationInput, { tool: 'short' }>, uploadToFal: (value: string) => Promise<string> = upload): Promise<FalRequest> {
   switch (input.tool) {
     case 'image': {
       const model = IMAGE_MODELS.find((m) => m.id === input.modelId) ?? IMAGE_MODELS[0]
@@ -189,7 +198,7 @@ export interface Submitted {
 
 export async function submit(endpoint: string, payload: Record<string, unknown>): Promise<Submitted> {
   const res = await fetch(`${QUEUE()}/${endpoint}`, { method: 'POST', headers: headers(), body: JSON.stringify(payload) })
-  if (!res.ok) throw new FalError(await readError(res))
+  if (!res.ok) throw new FalError(await readError(res), res.status)
   const body = (await res.json()) as { request_id: string; status_url: string; response_url: string }
   return { requestId: body.request_id, statusUrl: body.status_url, responseUrl: body.response_url }
 }
@@ -221,25 +230,31 @@ export function extractOutputs(value: unknown, key = ''): Output[] {
   return Object.entries(obj).flatMap(([k, v]) => (k === 'mask_image' ? [] : extractOutputs(v, k)))
 }
 
-export type Poll =
-  | { state: 'running'; progress: 'queued' | 'processing' }
-  | { state: 'done'; outputs: Output[] }
-  | { state: 'failed'; error: string }
+type Pending = { state: 'running'; progress: 'queued' | 'processing' }
+export type RawPoll = Pending | { state: 'done'; body: unknown } | { state: 'failed'; error: string; status: number }
+export type Poll = Pending | { state: 'done'; outputs: Output[] } | { state: 'failed'; error: string }
 
 export async function poll(statusUrl: string, responseUrl: string): Promise<Poll> {
+  const result = await pollRaw(statusUrl, responseUrl)
+  if (result.state !== 'done') return result
+  const outputs = extractOutputs(result.body)
+  if (outputs.length === 0) return { state: 'failed', error: 'Le modèle n’a renvoyé aucun fichier.' }
+  return { state: 'done', outputs }
+}
+
+/** Same as poll(), with the model's raw answer: some utilities return text or numbers, not files. */
+export async function pollRaw(statusUrl: string, responseUrl: string): Promise<RawPoll> {
   const res = await fetch(statusUrl, { headers: headers(false) })
   if (!res.ok) {
-    // 4xx on the status URL means the request is gone; 5xx is transient.
-    if (res.status >= 500) return { state: 'running', progress: 'processing' }
-    return { state: 'failed', error: await readError(res) }
+    // 4xx on the status URL means the request is gone; rate limits and 5xx are transient.
+    if (res.status >= 500 || res.status === 429) return { state: 'running', progress: 'processing' }
+    return { state: 'failed', error: await readError(res), status: res.status }
   }
   const status = (await res.json()) as { status: string }
   if (status.status === 'IN_QUEUE') return { state: 'running', progress: 'queued' }
   if (status.status !== 'COMPLETED') return { state: 'running', progress: 'processing' }
 
   const result = await fetch(responseUrl, { headers: headers(false) })
-  if (!result.ok) return { state: 'failed', error: await readError(result) }
-  const outputs = extractOutputs(await result.json())
-  if (outputs.length === 0) return { state: 'failed', error: 'Le modèle n’a renvoyé aucun fichier.' }
-  return { state: 'done', outputs }
+  if (!result.ok) return { state: 'failed', error: await readError(result), status: result.status }
+  return { state: 'done', body: await result.json() }
 }

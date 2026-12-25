@@ -71,6 +71,7 @@ Les packs de crédits sont crédités dès le retour de Checkout (vérification 
 | `/ai/video` | Texte ou image → vidéo, mouvements de caméra | Seedance 1.5 Pro, Kling 2.5 Turbo Pro, Hailuo 02, Wan 2.2 Turbo |
 | `/ai/video/reframe` | Recadrage vidéo | LTX 2.3 Reframe |
 | `/audio` | Voix off, musique, bruitages | ElevenLabs Multilingual v2 ou Chatterbox, Lyria 2 ou ACE-Step, ElevenLabs SFX v2 |
+| `/studios/shorts` | Studio Shorts : idée → script → images → animation 9:16 → voix → musique → montage → sous-titres | Moteurs au choix, montage par `ffmpeg-api/compose`, sous-titres par `auto-subtitle`, script par Gemini Flash Lite (`openrouter/router`) |
 | `/login`, `/account` | Inscription, connexion, solde, historique des crédits | |
 | `/pricing` | Packs de crédits et abonnements | Stripe Checkout |
 
@@ -87,6 +88,7 @@ Les identifiants de modèles et leurs paramètres sont regroupés dans `src/lib/
 - `src/server/` : code serveur uniquement (Postgres, sessions scrypt + cookie httpOnly, fal.ai, Stripe, validation).
 - `src/server/functions.ts` : fonctions serveur TanStack Start appelées par les pages.
 - `src/routes/api/stripe/webhook.ts` : webhook Stripe.
+- `src/server/shorts.ts` : chaîne d’étapes du Studio Shorts. Il n’y a pas de tâche de fond : chaque interrogation de la page fait avancer les étapes prêtes, et l’état est enregistré en base (`jobs.pipeline`). Une étape ratée est retentée une fois ; un échec bloquant rembourse tout, une musique ratée est remboursée seule.
 - Les pages interrogent l’état des jobs toutes les 2,5 s tant qu’une génération est en cours.
 
 ## Tests locaux

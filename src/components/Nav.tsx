@@ -36,7 +36,14 @@ const NAV: NavItem[] = [
     ],
   },
   { label: 'Audio', href: '/audio' },
-  { label: 'Studios', href: '/studios' },
+  {
+    label: 'Studios',
+    href: '/studios',
+    children: [
+      { label: 'Studio Shorts', href: '/studios/shorts', hint: 'D’une idée au short vertical fini' },
+      { label: 'Tous les studios', href: '/studios', hint: 'Ceux qui arrivent' },
+    ],
+  },
   { label: 'MCP', href: '/mcp', badge: 'Bientôt' },
 ]
 
